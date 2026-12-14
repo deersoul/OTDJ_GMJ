@@ -609,23 +609,8 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     final e = await showModalBottomSheet<Entry>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => Column(
-        children: [
-          Text(
-            '이곳의 가맹점 ${matches.length}곳',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: matches.length,
-              itemBuilder: (_, i) => StoreRow(
-                matches[i].entry,
-                onTap: () => Navigator.pop(ctx, matches[i].entry),
-              ),
-            ),
-          ),
-        ],
-      ),
+      useSafeArea: true,
+      builder: (_) => BuildingStores(matches),
     );
     if (mounted && e != null) await _detail(e);
   }

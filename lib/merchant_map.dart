@@ -18,8 +18,9 @@ Iterable<List<Hit>> visibleGroups(
   List<Hit> hits,
   NLatLngBounds bounds,
   double zoom,
-  Size size,
-) {
+  Size size, {
+  LatLng? focused,
+}) {
   final south = bounds.southWest.latitude;
   final west = bounds.southWest.longitude;
   final height = bounds.northEast.latitude - south;
@@ -31,7 +32,11 @@ Iterable<List<Hit>> visibleGroups(
     final x = (point.longitude - west) / width;
     final y = (point.latitude - south) / height;
     if (x < 0 || x > 1 || y < 0 || y > 1) continue;
-    final key = zoom >= _nameZoom
+    // A selected pin is tappable even when zoomed out. Nearby buildings
+    // in its screen cell must not be listed under the same address.
+    final key = zoom < _nameZoom && point == focused
+        ? (-1, -1)
+        : zoom >= _nameZoom
         ? (point.latitude, point.longitude)
         : ((x * size.width / 64).floor(), (y * size.height / 64).floor());
     buckets.putIfAbsent(key, () => []).add(hit);
@@ -47,8 +52,10 @@ String merchantCaption(List<Hit> group, double zoom) {
   if (group.length == 1) return group.first.entry.name;
   if (zoom < _nameZoom) return group.length.toString();
   final limit = zoom >= 19 ? 5 : 3;
+  final sorted = [...group]
+    ..sort((a, b) => compareMerchantNames(a.entry, b.entry));
   return [
-    for (final hit in group.take(limit)) hit.entry.name,
+    for (final hit in sorted.take(limit)) hit.entry.name,
     if (group.length > limit) '외 ${group.length - limit}곳',
   ].join('\n');
 }
@@ -248,7 +255,13 @@ class MerchantMapState extends State<MerchantMap> {
                 for (final hit in widget.hits)
                   if (hit.entry.id != selected.id && hit.weight == 1) hit,
               ];
-        final groups = visibleGroups(points, bounds, zoom, size);
+        final groups = visibleGroups(
+          points,
+          bounds,
+          zoom,
+          size,
+          focused: selected?.point,
+        );
         final markers = <NAddableOverlay>{};
         for (final group in groups) {
           final first = group.first.entry;

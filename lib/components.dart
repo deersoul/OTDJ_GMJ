@@ -103,7 +103,16 @@ class StoreRow extends StatelessWidget {
   final Entry entry;
   final String? trailing;
   final VoidCallback onTap;
-  const StoreRow(this.entry, {super.key, required this.onTap, this.trailing});
+  final int addressLines;
+  final bool showCategory;
+  const StoreRow(
+    this.entry, {
+    super.key,
+    required this.onTap,
+    this.trailing,
+    this.addressLines = 1,
+    this.showCategory = false,
+  });
   @override
   Widget build(BuildContext context) {
     final (icon, color) =
@@ -127,8 +136,12 @@ class StoreRow extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w700, color: brandInk),
       ),
       subtitle: Text(
-        entry.address.isEmpty ? entry.category : entry.address,
-        maxLines: 1,
+        entry.address.isEmpty
+            ? entry.category
+            : showCategory
+            ? '${entry.category} · ${entry.address}'
+            : entry.address,
+        maxLines: addressLines,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 12, color: brandMuted),
       ),
@@ -145,6 +158,88 @@ class StoreRow extends StatelessWidget {
   }
 }
 
+class BuildingStores extends StatefulWidget {
+  final List<Hit> matches;
+  const BuildingStores(this.matches, {super.key});
+
+  @override
+  State<BuildingStores> createState() => _BuildingStoresState();
+}
+
+class _BuildingStoresState extends State<BuildingStores> {
+  bool byCategory = false;
+
+  @override
+  Widget build(BuildContext context) {
+    // Sort a copy so the map's selected marker and nearest list stay intact.
+    final stores = widget.matches.map((h) => h.entry).toList()
+      ..sort((a, b) {
+        if (byCategory) {
+          final category = a.category.compareTo(b.category);
+          if (category != 0) return category;
+        }
+        return compareMerchantNames(a, b);
+      });
+    return SafeArea(
+      top: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '이곳의 가맹점 ${stores.length}곳',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: brandInk,
+                    ),
+                  ),
+                ),
+                DropdownButtonHideUnderline(
+                  child: DropdownButton<bool>(
+                    value: byCategory,
+                    icon: const Icon(
+                      Icons.expand_more_rounded,
+                      color: brandPrimary,
+                    ),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: brandPrimary,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: false, child: Text('가나다순')),
+                      DropdownMenuItem(value: true, child: Text('업종순')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => byCategory = v);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView.builder(
+              key: ValueKey(byCategory),
+              itemCount: stores.length,
+              itemBuilder: (_, i) => StoreRow(
+                stores[i],
+                showCategory: true,
+                onTap: () => Navigator.pop(context, stores[i]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class Lookup extends StatefulWidget {
   final Catalog catalog;
   final List<String> recent;
@@ -157,14 +252,15 @@ class Lookup extends StatefulWidget {
 class _LookupState extends State<Lookup> {
   final field = TextEditingController();
   Timer? timer;
-  List<Entry> results = [];
+  Map<SearchMatch, List<Entry>> matches = {};
+  SearchMatch selected = SearchMatch.name;
   bool busy = false, failed = false;
   int revision = 0;
   void search(String value) {
     final token = ++revision;
     timer?.cancel();
     setState(() {
-      results = [];
+      matches = {};
       busy = value.trim().isNotEmpty;
       failed = false;
     });
@@ -174,7 +270,8 @@ class _LookupState extends State<Lookup> {
         final entries = await widget.catalog.search(value);
         if (mounted && token == revision) {
           setState(() {
-            results = entries;
+            matches = groupSearchResults(value, entries);
+            if (matches.isNotEmpty) selected = matches.keys.first;
             busy = false;
           });
         }
@@ -199,6 +296,7 @@ class _LookupState extends State<Lookup> {
   @override
   Widget build(BuildContext context) {
     final empty = field.text.trim().isEmpty;
+    final results = matches[selected] ?? const <Entry>[];
     return Scaffold(
       appBar: AppBar(title: const Text('장소·가맹점 검색')),
       body: Column(
@@ -226,6 +324,43 @@ class _LookupState extends State<Lookup> {
             ),
           ),
           if (busy) const LinearProgressIndicator(),
+          if (matches.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  for (final group in matches.entries)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            foregroundColor: selected == group.key
+                                ? Colors.white
+                                : brandInk,
+                            backgroundColor: selected == group.key
+                                ? brandPrimary
+                                : brandMist,
+                          ),
+                          onPressed: () => setState(() => selected = group.key),
+                          child: Semantics(
+                            selected: selected == group.key,
+                            child: Text(
+                              '${group.key.label} ${group.value.length}',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           Expanded(
             child: empty
                 ? ListView(
@@ -266,6 +401,7 @@ class _LookupState extends State<Lookup> {
                     ),
                   )
                 : ListView.separated(
+                    key: ValueKey(selected),
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     itemCount: results.length,
@@ -275,6 +411,7 @@ class _LookupState extends State<Lookup> {
                       final e = results[i];
                       return StoreRow(
                         e,
+                        addressLines: selected == SearchMatch.address ? 3 : 1,
                         trailing: e.id == null
                             ? '장소'
                             : e.point == null

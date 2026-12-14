@@ -37,6 +37,82 @@ class Entry {
   );
 }
 
+enum SearchMatch {
+  name('상호·장소'),
+  address('주소·건물');
+
+  final String label;
+  const SearchMatch(this.label);
+}
+
+final _whitespace = RegExp(r'\s+');
+final _leadingSymbols = RegExp(r'^[^가-힣ㄱ-ㅎㅏ-ㅣa-z0-9]+');
+String _compact(String text) => text.replaceAll(_whitespace, '').toLowerCase();
+
+final _businessPrefix = RegExp(r'^(?:㈜|\(주\)|주식회사|\(유\)|유한회사)');
+String _sortName(String text) {
+  final compact = _compact(text);
+  final clean = compact
+      .replaceFirst(_businessPrefix, '')
+      .replaceFirst(_leadingSymbols, '');
+  return clean.isEmpty ? compact : clean;
+}
+
+int _initialGroup(String text) {
+  if (text.isEmpty) return 3;
+  final first = text.codeUnitAt(0);
+  if (first >= 0xac00 && first <= 0xd7a3 ||
+      first >= 0x3131 && first <= 0x3163) {
+    return 0;
+  }
+  if (first >= 97 && first <= 122) return 1;
+  if (first >= 48 && first <= 57) return 2;
+  return 3;
+}
+
+/// Korean names first, then Latin, numbers and symbols. Never use the
+/// server's hash order as the primary order for a building.
+int compareMerchantNames(Entry a, Entry b) {
+  final left = _sortName(a.name), right = _sortName(b.name);
+  final group = _initialGroup(left).compareTo(_initialGroup(right));
+  if (group != 0) return group;
+  final name = left.compareTo(right);
+  if (name != 0) return name;
+  final address = a.address.compareTo(b.address);
+  if (address != 0) return address;
+  return (a.id ?? '').compareTo(b.id ?? '');
+}
+
+/// Show all name matches together. An address match is only a fallback
+/// when the name does not contain the query.
+Map<SearchMatch, List<Entry>> groupSearchResults(
+  String input,
+  List<Entry> rows,
+) {
+  final q = _compact(input);
+  if (q.isEmpty) return {};
+  final exact = <Entry>[], prefix = <Entry>[], partial = <Entry>[];
+  final addresses = <Entry>[];
+  for (final e in rows) {
+    final name = _compact(e.name);
+    if (name == q) {
+      exact.add(e);
+    } else if (name.startsWith(q)) {
+      prefix.add(e);
+    } else if (name.contains(q)) {
+      partial.add(e);
+    } else if (_compact(e.address).contains(q)) {
+      addresses.add(e);
+    }
+  }
+  // Keep the server's place-first order within each relevance tier.
+  final names = [...exact, ...prefix, ...partial];
+  return {
+    if (names.isNotEmpty) SearchMatch.name: names,
+    if (addresses.isNotEmpty) SearchMatch.address: addresses,
+  };
+}
+
 class Hit {
   final Entry entry;
   final double meters;
