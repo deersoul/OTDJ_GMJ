@@ -409,7 +409,8 @@ const _sectionTitle = TextStyle(
 
 class CatalogInfo extends StatelessWidget {
   final CatalogInfoData? info;
-  const CatalogInfo({super.key, this.info});
+  final VoidCallback? manageConsent;
+  const CatalogInfo({super.key, this.info, this.manageConsent});
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('앱과 데이터')),
@@ -480,11 +481,23 @@ class CatalogInfo extends StatelessWidget {
           const SizedBox(height: 16),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.privacy_tip_outlined, color: brandPrimary),
+            leading: const Icon(
+              Icons.privacy_tip_outlined,
+              color: brandPrimary,
+            ),
             title: const Text('개인정보처리방침'),
             trailing: const Icon(Icons.open_in_new_rounded),
             onTap: () => openLink(context, Uri.parse(privacyPolicyUrl)),
           ),
+          if (manageConsent != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.tune_rounded, color: brandPrimary),
+              title: const Text('이용 동의 관리'),
+              subtitle: const Text('내 위치 설정 · 동의 내역 확인 및 철회'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: manageConsent,
+            ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.dataset_outlined, color: brandPrimary),

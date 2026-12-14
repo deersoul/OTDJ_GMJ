@@ -11,6 +11,7 @@ import 'brand.dart';
 import 'catalog.dart';
 import 'category_filter.dart';
 import 'components.dart';
+import 'consent.dart';
 import 'merchant_map.dart';
 import 'location_access.dart';
 
@@ -61,12 +62,26 @@ class OntongApp extends StatelessWidget {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),
-    home: const AppStart(home: Explorer()),
+    home: AppStart(
+      home: ConsentGate(
+        builder: (location, manage) => Explorer(
+          key: ValueKey(location),
+          useLocation: location,
+          manageConsent: manage,
+        ),
+      ),
+    ),
   );
 }
 
 class Explorer extends StatefulWidget {
-  const Explorer({super.key});
+  final bool useLocation;
+  final VoidCallback manageConsent;
+  const Explorer({
+    super.key,
+    required this.useLocation,
+    required this.manageConsent,
+  });
   @override
   State<Explorer> createState() => _ExplorerState();
 }
@@ -108,7 +123,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _load();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_locate(automatic: true));
+      if (mounted && widget.useLocation) unawaited(_locate(automatic: true));
     });
   }
 
@@ -310,6 +325,10 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
 
   Future<void> _locate({bool automatic = false}) async {
     if (locating) return;
+    if (!widget.useLocation) {
+      if (!automatic) widget.manageConsent();
+      return;
+    }
     final initialFocus = focusRevision;
     final initialQuery = revision;
     bool stillRelevant() =>
@@ -664,7 +683,10 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                 onInfo: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => CatalogInfo(info: catalog?.info),
+                    builder: (_) => CatalogInfo(
+                      info: catalog?.info,
+                      manageConsent: widget.manageConsent,
+                    ),
                   ),
                 ),
               ),

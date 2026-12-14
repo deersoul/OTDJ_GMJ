@@ -114,6 +114,7 @@ class MerchantMapState extends State<MerchantMap> {
       }
     }
     if (clientId.isEmpty) return;
+    if (!mounted) return;
     await FlutterNaverMap().init(
       clientId: clientId,
       onAuthFailed: (e) {

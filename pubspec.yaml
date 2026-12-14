@@ -1,7 +1,7 @@
 name: ontong_map
 description: 대전 지역화폐 가맹점 지도
 publish_to: none
-version: 0.1.10+11
+version: 0.1.11+12
 environment:
   sdk: ^3.8.1
 dependencies:
