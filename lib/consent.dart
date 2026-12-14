@@ -224,7 +224,7 @@ class _ConsentFormState extends State<_ConsentForm> {
       appBar: editing ? AppBar(title: const Text('이용 동의 관리')) : null,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
           children: [
             if (previous == null) ...[
               Row(
@@ -234,8 +234,6 @@ class _ConsentFormState extends State<_ConsentForm> {
                   const Expanded(child: Text(appName, style: _heading)),
                 ],
               ),
-              const SizedBox(height: 16),
-              const Text('지도와 검색을 시작하기 전에', style: _heading),
             ] else ...[
               Text(
                 '마지막 동의  ${previous.accepted.toLocal().toString().split(".").first}\n동의 문안  ${ConsentRecord.version}',
@@ -247,33 +245,38 @@ class _ConsentFormState extends State<_ConsentForm> {
             ],
             const SizedBox(height: 8),
             const Text(
-              '지도와 가맹점 검색을 이용하려면 필수 두 항목에 모두 동의해 주세요. 내 위치를 사용하지 않아도 동네나 가게를 검색할 수 있어요.',
+              '필수 두 항목에 동의해 주세요.',
               style: TextStyle(height: 1.5, color: brandMuted),
             ),
             const SizedBox(height: 14),
             _Choice(
-              '네이버 지도 이용정보 제공·보관·활용 (필수)',
+              '네이버 지도 이용정보',
+              '필수 · 네이버와 공유',
               '네이버클라우드㈜와 네이버㈜에 앱 식별번호, 지도 사용량과 지도 요청 정보 등이 전달됩니다. 두 회사와 지정 업체는 지도 운영과 품질 향상을 위해 이를 저장·활용할 수 있습니다. 운영자의 Maps 계약이 끝나면 복구용 고객 이용정보는 7일 보관 후 삭제합니다.',
               _maps,
               _saving ? null : (v) => setState(() => _maps = v),
             ),
             _Choice(
-              '검색 서비스 국외 처리 (필수)',
+              '검색 서비스 국외 처리',
+              '필수 · EU에 IP 등 저장',
               'Supabase Pte. Ltd.(싱가포르, privacy@supabase.io)는 서버 접속 시 IP 주소, 요청 시각·경로, 응답 상태 등 로그를 암호화해 EU 데이터센터로 전송·저장합니다. 검색 운영과 보안용 API·DB 로그는 1일 보관합니다. 장애·보안 대응 시 Supabase, Inc.(미국) 등 해외 지원 인력이 관련 기록을 조회할 수 있습니다.',
               _overseas,
               _saving ? null : (v) => setState(() => _overseas = v),
             ),
             _Choice(
-              '내 위치 사용 (선택)',
+              '내 위치 사용',
+              '선택 · 내 위치에서 시작',
               '앱을 열거나 내위치를 누를 때 기기 위치를 확인해 네이버 지도에 표시합니다. 주변 검색 시 검색 서버에 보낸 지도 범위에서 위치를 추정할 수 있습니다. 이동 경로를 기록하지 않습니다.',
               _location,
               _saving ? null : (v) => setState(() => _location = v),
             ),
             const _Links(),
-            const Text(
-              '동의 항목과 문안 버전, 시각은 이 기기에만 저장해요. 앱과 데이터 → 이용 동의 관리에서 변경하거나 철회할 수 있어요.',
-              style: TextStyle(color: brandMuted, height: 1.5, fontSize: 13),
-            ),
+            if (!editing)
+              const Text(
+                '‘앱과 데이터’에서 동의를 변경할 수 있어요.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: brandMuted, height: 1.5, fontSize: 13),
+              ),
             if (editing)
               const Text(
                 '필수 동의를 철회하면 동의 기록을 지우고 지도를 닫습니다. 최근 검색어와 즐겨찾기는 기기에 남습니다.',
@@ -309,10 +312,59 @@ class _ConsentFormState extends State<_ConsentForm> {
 }
 
 class _Choice extends StatelessWidget {
-  final String title, description;
+  final String title, summary, description;
   final bool value;
   final ValueChanged<bool>? update;
-  const _Choice(this.title, this.description, this.value, this.update);
+  const _Choice(
+    this.title,
+    this.summary,
+    this.description,
+    this.value,
+    this.update,
+  );
+
+  void _showDetails(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(header: true, child: Text(title, style: _heading)),
+              const SizedBox(height: 16),
+              Text(
+                description,
+                style: const TextStyle(
+                  height: 1.65,
+                  fontSize: 16,
+                  color: brandInk,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                '동의 항목과 문안 버전, 시각은 이 기기에만 저장해요. 앱과 데이터 → 이용 동의 관리에서 변경하거나 철회할 수 있어요.',
+                style: TextStyle(height: 1.5, color: brandMuted),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () => Navigator.pop(sheet),
+                child: const Text('닫기'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Card(
@@ -323,26 +375,52 @@ class _Choice extends StatelessWidget {
       side: BorderSide(color: value ? brandPrimary : const Color(0xffdfe2ef)),
       borderRadius: BorderRadius.circular(16),
     ),
-    child: CheckboxListTile(
-      controlAffinity: ListTileControlAffinity.leading,
-      contentPadding: const EdgeInsets.fromLTRB(8, 4, 14, 8),
-      value: value,
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: brandInk,
+    // The details button is outside the checkbox's merged semantics and tap area.
+    child: Row(
+      children: [
+        Expanded(
+          child: ListTileTheme(
+            data: const ListTileThemeData(horizontalTitleGap: 3),
+            child: CheckboxListTile(
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              value: value,
+              title: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  letterSpacing: -0.4,
+                  fontWeight: FontWeight.w700,
+                  color: brandInk,
+                ),
+              ),
+              subtitle: Text(
+                summary,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: brandMuted,
+                ),
+              ),
+              onChanged: update == null ? null : (v) => update!(v == true),
+            ),
+          ),
         ),
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Text(
-          description,
-          style: const TextStyle(height: 1.45, color: brandMuted),
+        TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          onPressed: () => _showDetails(context),
+          child: Text(
+            '자세히 보기',
+            semanticsLabel: '$title 자세히 보기',
+            style: const TextStyle(fontSize: 13),
+          ),
         ),
-      ),
-      onChanged: update == null ? null : (v) => update!(v == true),
+      ],
     ),
   );
 }
@@ -352,6 +430,7 @@ class _Links extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
     children: [
       TextButton(
         onPressed: () => openLink(context, Uri.parse(privacyPolicyUrl)),

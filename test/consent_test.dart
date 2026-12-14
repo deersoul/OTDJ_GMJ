@@ -72,6 +72,41 @@ void main() {
     }
   });
 
+  testWidgets('자세히 보기는 해당 설명만 표시하고 체크 상태와 저장 기록을 바꾸지 않는다', (t) async {
+    final store = _Store();
+    await t.pumpWidget(_app(store));
+    await t.pumpAndSettle();
+    await _tap(t, '검색 서비스 국외');
+    const details = ['네이버클라우드㈜', 'privacy@supabase.io', '이동 경로를 기록하지'];
+    expect(find.text('자세히 보기'), findsNWidgets(3));
+    for (var i = 0; i < details.length; i++) {
+      final button = find.text('자세히 보기').at(i);
+      await t.ensureVisible(button);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      for (final text in details) {
+        expect(
+          find.textContaining(text),
+          text == details[i] ? findsOneWidget : findsNothing,
+        );
+      }
+      if (i == 1) {
+        await t.binding.handlePopRoute();
+      } else {
+        await t.tap(find.text('닫기'));
+      }
+      await t.pumpAndSettle();
+      expect(find.textContaining(details[i]), findsNothing);
+      expect(
+        t
+            .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+            .map((w) => w.value),
+        [false, true, false],
+      );
+      expect(store.record, isNull);
+    }
+  });
+
   testWidgets('작은 화면에서 내 위치를 선택해도 필수 동의가 없으면 시작하지 않는다', (t) async {
     t.view.physicalSize = const Size(320, 568);
     t.view.devicePixelRatio = 1;
@@ -81,7 +116,7 @@ void main() {
     await t.pumpWidget(_app(store));
     await t.pumpAndSettle();
     await _tap(t, '네이버 지도 이용정보');
-    await _tap(t, '내 위치 사용 (선택)');
+    await _tap(t, '내 위치 사용');
     await _tap(t, '동의하고 시작하기');
     expect(store.record, isNull);
     expect(find.text('정보'), findsNothing);
@@ -132,7 +167,7 @@ void main() {
       await t.pumpAndSettle();
       await _tap(t, '이용 동의 관리');
       expect(find.textContaining('마지막 동의'), findsOneWidget);
-      await _tap(t, '내 위치 사용 (선택)');
+      await _tap(t, '내 위치 사용');
       await _tap(t, '변경사항 저장');
       expect(store.record?.location, expected);
       expect(find.text(expected ? '현재 위치' : '시청역'), findsOneWidget);
