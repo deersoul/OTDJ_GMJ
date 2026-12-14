@@ -680,7 +680,6 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                 child: MerchantMap(
                   key: mapKey,
                   selected: selected,
-                  areaMode: bounds != null,
                   onAreaUnavailable: _refresh,
                   center: center,
                   location: gps,

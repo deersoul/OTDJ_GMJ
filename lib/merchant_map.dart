@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
@@ -57,7 +56,6 @@ String merchantCaption(List<Hit> group, double zoom) {
 class MerchantMap extends StatefulWidget {
   final LatLng center;
   final Entry? selected;
-  final bool areaMode;
   final VoidCallback onAreaUnavailable;
   final LatLng? location;
   final List<Hit> hits;
@@ -71,7 +69,6 @@ class MerchantMap extends StatefulWidget {
     super.key,
     required this.center,
     required this.selected,
-    required this.areaMode,
     required this.onAreaUnavailable,
     required this.location,
     required this.hits,
@@ -92,16 +89,8 @@ class MerchantMap extends StatefulWidget {
 
 class MerchantMapState extends State<MerchantMap> {
   NaverMapController? controller;
-  Timer? _idle;
   int _areaTicket = 0;
   bool _pendingArea = false;
-  bool _clusterZoom = false;
-
-  @override
-  void dispose() {
-    _idle?.cancel();
-    super.dispose();
-  }
 
   late Future<void> initialized;
   String? error;
@@ -146,9 +135,7 @@ class MerchantMapState extends State<MerchantMap> {
         (widget.searchRadius != null &&
             oldWidget.searchRadius != widget.searchRadius)) {
       moved = false;
-      _clusterZoom = false;
       _areaTicket++;
-      _idle?.cancel();
       _pendingArea = false;
       _focus();
     }
@@ -192,14 +179,25 @@ class MerchantMapState extends State<MerchantMap> {
     }
   }
 
-  Future<void> _zoomTo(Entry entry) async {
+  Future<void> _zoomTo(Entry entry, {bool cluster = false}) async {
+    final map = controller;
+    if (map == null) return;
+    final ticket = ++_areaTicket;
     try {
-      await controller?.updateCamera(
+      final canceled = await map.updateCamera(
         NCameraUpdate.scrollAndZoomTo(
           target: nativePoint(entry.point!),
           zoom: _nameZoom,
         ),
       );
+      // Only a completed number-pin tap requests individual merchants.
+      if (cluster &&
+          !canceled &&
+          mounted &&
+          controller == map &&
+          ticket == _areaTicket) {
+        await searchArea();
+      }
     } catch (_) {
       _fail();
     }
@@ -292,8 +290,7 @@ class MerchantMapState extends State<MerchantMap> {
           if (active) marker.setZIndex(100);
           marker.setOnTapListener((_) {
             if (cluster) {
-              _clusterZoom = true;
-              _zoomTo(first);
+              _zoomTo(first, cluster: true);
             } else {
               widget.onPick(group);
             }
@@ -317,35 +314,7 @@ class MerchantMapState extends State<MerchantMap> {
     }
   }
 
-  void _onIdle() {
-    _redraw();
-    if (!moved && !_clusterZoom) return;
-    _idle?.cancel();
-    _idle = Timer(const Duration(milliseconds: 700), () async {
-      if (!mounted) return;
-      if (_clusterZoom || widget.areaMode) {
-        await searchArea();
-      } else if (widget.searchRadius != null &&
-          widget.hits.any((h) => h.weight > 1)) {
-        // A radius overview only has counts. Resolve names after a manual zoom.
-        final ticket = _areaTicket;
-        try {
-          final camera = await controller?.getCameraPosition();
-          if (mounted &&
-              ticket == _areaTicket &&
-              camera != null &&
-              camera.zoom >= _nameZoom) {
-            await searchArea();
-          }
-        } catch (_) {
-          if (mounted && ticket == _areaTicket) _fail();
-        }
-      }
-    });
-  }
-
   Future<void> searchArea() async {
-    _idle?.cancel();
     final ticket = ++_areaTicket;
     final map = controller;
     if (map == null) {
@@ -357,11 +326,11 @@ class MerchantMapState extends State<MerchantMap> {
       return;
     }
     try {
+      // A later gesture must keep its search button even if this request finishes.
+      if (moved) setState(() => moved = false);
       final box = await map.getContentBounds();
       final cam = await map.getCameraPosition();
       if (!mounted || ticket != _areaTicket || controller != map) return;
-      _clusterZoom = false;
-      setState(() => moved = false);
       widget.onArea(LatLng(cam.target.latitude, cam.target.longitude), [
         box.southWest.latitude,
         box.northEast.latitude,
@@ -457,7 +426,8 @@ class MerchantMapState extends State<MerchantMap> {
                     }
                     _redraw();
                   },
-                  onCameraIdle: _onIdle,
+                  // Gestures only regroup cached pins. Searches are explicit.
+                  onCameraIdle: _redraw,
                   onCameraChange: (reason, animated) {
                     if (reason == NCameraUpdateReason.gesture &&
                         !moved &&
@@ -504,7 +474,7 @@ class MerchantMapState extends State<MerchantMap> {
                     child: LinearProgressIndicator(),
                   ),
                 if (!widget.searching &&
-                    ((moved && !widget.areaMode) ||
+                    (moved ||
                         (widget.initialSearch &&
                             (widget.fullscreen || widget.expanded))))
                   Align(
