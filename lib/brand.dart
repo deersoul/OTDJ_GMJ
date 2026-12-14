@@ -8,6 +8,7 @@ const brandMist = Color(0xffeff2ff);
 const brandLime = Color(0xffdcff69);
 const appName = '온통쓸지도';
 const appCategory = '대전 지역화폐';
+const privacyPolicyUrl = 'https://blog.naver.com/adsl6662/224515632773';
 const appDescription = '대전 지역화폐 가맹점 지도';
 const unofficial = '대전광역시와 지역화폐 운영사를 대표하지 않는 비공식 앱입니다.';
 

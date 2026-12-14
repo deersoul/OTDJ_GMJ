@@ -41,7 +41,7 @@ class MerchantStatus extends StatelessWidget {
       ),
       const SizedBox(height: 4),
       const Text(
-        '온통대전 사용 가능 가맹점입니다.',
+        '$appCategory 사용 가능 가맹점입니다.',
         style: TextStyle(
           color: brandPrimary,
           fontSize: 16,
@@ -309,7 +309,7 @@ class PublicSource {
 }
 
 const primarySources = [
-  PublicSource('대전광역시 · 온통대전 가맹점 정보', '15178402'),
+  PublicSource('$appCategory 가맹점 정보 · 대전광역시', '15178402'),
   PublicSource('소상공인시장진흥공단 · 상가(상권)정보', '15083033'),
   PublicSource('대전교통공사 · 엘리베이터 위치정보', '15043922'),
 ];
@@ -478,6 +478,13 @@ class CatalogInfo extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.privacy_tip_outlined, color: brandPrimary),
+            title: const Text('개인정보처리방침'),
+            trailing: const Icon(Icons.open_in_new_rounded),
+            onTap: () => openLink(context, Uri.parse(privacyPolicyUrl)),
+          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.dataset_outlined, color: brandPrimary),

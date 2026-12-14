@@ -34,7 +34,7 @@ void main() {
         ),
       );
       expect(find.text('대전광역시 공개자료 · $date 기준'), findsOneWidget);
-      expect(find.text('온통대전 사용 가능 가맹점입니다.'), findsOneWidget);
+      expect(find.text('대전 지역화폐 사용 가능 가맹점입니다.'), findsOneWidget);
       expect(find.textContaining('캐시백'), findsNothing);
     }
   });
@@ -47,6 +47,13 @@ void main() {
     }
     expect(phoneSources.first.link.path, '/data/15129441/standard.do');
     expect(primarySources.first.link.path, '/data/15178402/fileData.do');
+    expect(primarySources.first.label, '대전 지역화폐 가맹점 정보 · 대전광역시');
+  });
+  testWidgets('앱과 데이터에서 개인정보처리방침 링크를 제공한다', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: CatalogInfo()));
+    final tile = find.widgetWithText(ListTile, '개인정보처리방침');
+    expect(tester.widget<ListTile>(tile).onTap, isNotNull);
+    expect(privacyPolicyUrl, 'https://blog.naver.com/adsl6662/224515632773');
   });
   testWidgets('비공식 안내와 출처, 라이선스 화면에 접근할 수 있다', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: CatalogInfo()));
@@ -59,6 +66,7 @@ void main() {
     expect(find.text(primarySources.first.label), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('오픈소스 라이선스'), 150);
     await tester.tap(find.text('오픈소스 라이선스'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
