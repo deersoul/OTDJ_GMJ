@@ -26,9 +26,13 @@ android {
         jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
-    // Some plugins ship x86 libraries, but Flutter has no 32-bit x86 release engine.
     packaging {
-        jniLibs.excludes += "lib/x86/*.so"
+        jniLibs {
+            // Some plugins ship x86 libraries, but Flutter has no 32-bit x86 release engine.
+            excludes += "lib/x86/*.so"
+            // Compress the universal APK. Android extracts the selected ABI at install time.
+            useLegacyPackaging = true
+        }
     }
 
     defaultConfig {
