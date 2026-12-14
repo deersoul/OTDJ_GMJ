@@ -1,0 +1,105 @@
+<img src="assets/logo.png" width="78" alt="온통쓸지도 로고">
+
+# 온통대전-온통쓸지도
+
+대전광역시가 공개한 온통대전 가맹점을 네이버지도에서 찾는 비공식 앱입니다. 위치 권한 없이도 동네, 역, 가맹점명, 도로명으로 검색할 수 있습니다.
+
+## Android 다운로드
+
+**[온통대전-온통쓸지도 v0.1.1 APK 다운로드 · 44.7 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.1/ontong-map-v0.1.1-arm64-v8a.apk)**
+
+[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.1) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
+
+Android 6.0 이상 ARM64 기기용 테스트 서명 빌드입니다. 휴대폰에서 위 링크를 눌러 APK를 내려받고 파일을 열어 설치하세요. 지도와 가맹점 검색에는 인터넷 연결이 필요합니다.
+
+<details>
+<summary>설치 파일 확인</summary>
+
+- 파일명 `ontong-map-v0.1.1-arm64-v8a.apk`
+- 패키지 `kr.ontongmap.ontong_map`
+- SHA-256 `0e25c591e86be8b5a0c722824aa3500ba4fe7284efe501fc7802e23c401dc336`
+
+</details>
+
+## 사용 방법
+
+1. 동네 이름을 검색하거나 내 위치에서 가까운 가맹점을 찾습니다.
+2. 주유소, 음식점, 약국 등 원하는 업종을 하나 이상 선택합니다. 지도를 옮기면 화면 영역 모드에서 주변 가맹점이 자동으로 바뀝니다.
+3. 숫자 핀을 누르면 지도가 확대됩니다. 매장 핀이나 목록을 누르면 해당 위치와 상세 정보를 함께 볼 수 있습니다.
+
+<img src="docs/images/map.png" width="280" alt="시청역 주변 가맹점 지도와 거리순 목록"> <img src="docs/images/detail.png" width="280" alt="선택한 가맹점의 위치와 상세 주소">
+
+## 소스에서 실행하기
+
+Flutter 3.32.5 / Dart 3.8.1에서 개발했습니다. Android 빌드는 JDK 17, Android SDK 36, NDK 27.0.12077973을 사용합니다.
+
+로컬 인증 설정은 Git에서 제외했습니다. 네이버 클라우드 Maps에서 Dynamic Map을 선택하고 Android 패키지 `kr.ontongmap.ontong_map` 또는 iOS 번들 `kr.ontongmap.ontongMap`을 등록합니다.
+
+`assets/config/maps.local.json`에 발급받은 Client ID를 넣습니다. 빌드 인수 `--dart-define=NAVER_MAP_CLIENT_ID=...`로도 설정할 수 있습니다.
+
+```json
+{"NAVER_MAP_CLIENT_ID":"발급받은 Client ID"}
+```
+
+가맹점 검색에는 [서버 갱신](#서버-갱신) 절차로 구성한 Supabase 프로젝트의 공개 키를 사용합니다. 아래 형식으로 `assets/config/supabase.local.json`을 만듭니다. 관리자 키와 DB 비밀번호는 앱에 넣지 않습니다.
+
+```json
+{"SUPABASE_URL":"https://<project-ref>.supabase.co","SUPABASE_PUBLISHABLE_KEY":"sb_publishable_..."}
+```
+
+설정을 마친 후 프로젝트 루트에서 실행합니다.
+
+```sh
+flutter pub get
+flutter test
+flutter run
+```
+
+## 검색과 저장
+
+앱 실행 및 포그라운드 복귀 시 `POST /rest/v1/rpc/ontong_catalog`에 빈 객체를 보내 서버 기준일·버전·건수만 확인합니다. 가맹점 전체 DB를 APK에 넣지 않습니다. 예전 테스트 앱이 복사한 읽기 전용 DB는 최초 실행 시 제거합니다. 기기에는 최근 검색어 6개와 즐겨찾기 ID를 남깁니다.
+
+- 검색어 입력 후 350ms가 지나면 장소 최대 8건과 가맹점 최대 80건을 조회합니다. 위치가 확인되지 않은 매장도 포함합니다.
+- 같은 요청은 10분 동안 최대 32개까지 메모리에서 재사용합니다. 진행 중인 같은 요청은 합치고, 서버 버전이 바뀌면 기존 결과를 비웁니다. 앱을 닫아 프로세스가 끝나면 캐시도 사라집니다. 실행·복귀 시 버전 조회는 항상 서버에 요청합니다.
+- 업종을 바꾸면 현재 지도의 화면 범위로 즉시 조회합니다. 화면 영역 모드에서 지도 이동을 마치고 700ms가 지나면 마지막 위치를 조회합니다. 서버는 40건의 목록 요약과 전체 화면의 핀을 함께 돌려줍니다. 넓은 지역에서는 셀별 대표 좌표와 가맹점 수를, 확대할 때는 개별 상호를 표시합니다.
+- 반경 검색에서는 0.001도 단위로 넓힌 경계와 업종을 보내 건물별 위치와 건수를 받습니다. 휴대폰에서 정확한 반경으로 거르고 가까운 순으로 정렬합니다. 이 중 40건에 해당하는 건물 좌표와 지도에 단독 표시할 건물 좌표만 다시 보내 목록 요약과 핀을 받습니다. 숫자 핀을 확대하면 화면 영역의 개별 상호를 조회합니다.
+- 목록의 ‘가맹점 더 보기’를 누르면 다음 40건을 조회합니다. 전체 주소와 세부 업종은 핀이나 행을 눌렀을 때 ID로 조회합니다. 이름 검색이나 즐겨찾기 조회로 이미 받은 상세는 그대로 사용합니다.
+- 즐겨찾기는 열 때 ID로 최신 상세를 다시 조회합니다. 가맹점의 이름·주소·업종이 바뀌면 ID가 달라질 수 있습니다.
+- 네이버지도는 배경지도를 담당합니다. 매장 행이나 단일 핀을 누르면 앱에서 해당 건물로 이동하고 정보를 표시합니다. 가맹점 검색에는 네트워크가 필요합니다. 숫자를 누르거나 18레벨까지 확대하면 상호를 표시합니다. 같은 좌표의 매장은 핀을 눌러 목록을 확인합니다.
+
+## 데이터
+
+- [대전광역시 온통대전 가맹점 정보](https://www.data.go.kr/data/15178402/fileData.do) 2026-11-06 기준 89,850행
+- [소상공인시장진흥공단 상가(상권)정보](https://www.data.go.kr/data/15083033/fileData.do)의 [대전 2025-06 공개 사본](https://huggingface.co/datasets/ginipick/market/tree/a6aed20732aa75f3d5cbf6ab43277c826e372473)을 건물 좌표 대조에 사용했습니다.
+- [대전교통공사 엘리베이터 위치정보](https://www.data.go.kr/data/15043922/fileData.do)의 대전역, 시청역, 현충원역 출입구를 장소 검색에 포함했습니다. 동네 검색은 해당 동의 상가 좌표 중앙값을 사용합니다.
+
+가맹점명·주소·업종 기준 중복 정리 후 87,355건이며 도로명·구·건물번호가 일치하는 73,269건에 건물 단위 좌표가 있습니다. 좌표가 없는 매장도 이름과 주소로 검색됩니다. 최신 결제 및 캐시백 적용 여부는 매장 확인이 필요합니다.
+
+## 서버 갱신
+
+별도 Supabase 프로젝트에서 [마이그레이션 SQL](supabase/migrations)을 번호 순서대로 실행합니다. 첫 번째 SQL 실행 후 아래 순서대로 건물 좌표를 먼저 등록합니다.
+
+- `supabase/migrations/001_catalog.sql`이 공개 API에서 접근할 수 없는 스키마를 만듭니다. 좌표 자료를 바꿀 때 UTF-8 CSV 두 파일로 다음을 실행한 후 생성한 SQL 묶음을 이 프로젝트에 적용합니다. SQLite 파일은 PC에서 좌표를 준비하고 대조할 때만 사용합니다.
+
+```sh
+python tool/build_catalog.py merchants.csv daejeon_stores.csv build/server.db
+python tool/seed_points.py build/server.db build/seed
+```
+
+- `002_sync.sql` 설치 후 초기 적재는 `select ontong.sync();`입니다. 좌표 또는 분류 규칙 변경 후 동일 날짜 자료도 다시 대조하려면 `select ontong.sync(true);`를 실행합니다.
+- `003_search.sql`이 조회만 가능한 RPC를 공개합니다. 원본 다운로드와 수정 권한은 앱에 부여하지 않습니다.
+- `004_schedule.sql`은 pg_cron에 한국 시간 매일 04:15, 16:15 갱신을 등록합니다. PC가 꺼져도 동작합니다. 서버는 공공데이터포털의 [메타데이터](https://www.data.go.kr/catalog/15178402/fileData.json)를 확인하고 새 기준일인 경우에만 포털의 공개 파일 내려받기 절차로 CSV를 가져옵니다. 서비스키를 쓰는 OpenAPI가 아닙니다.
+- `005_viewport.sql`은 화면 경계와 업종에 따라 전체 집계와 목록을 함께 조회하는 API입니다.
+- `006_map_v2.sql`은 0.1.1부터 사용하는 `ontong_map_v2`를 추가합니다. 기존 앱의 RPC는 유지합니다. 새 앱에서도 버전과 이름 검색, ID 조회에는 `ontong_catalog`를 사용합니다.
+- 공개 파일 페이지나 다운로드 양식이 바뀌거나 다중 행 CSV, 비정상 행 수, 대폭 줄어든 좌표 대조율이 감지되면 갱신이 실패하고 기존 버전은 유지됩니다. 같은 기준일의 수정이나 새 좌표 자료는 별도 재처리가 필요합니다. 서버에서 최신 기준일을 반영하면 앱을 다시 설치할 필요가 없습니다.
+
+```sql
+select * from ontong.version;
+select start_time, status, return_message from cron.job_run_details
+where jobid = (select jobid from cron.job where jobname='ontong-catalog-sync')
+order by start_time desc limit 10;
+```
+
+## 전송량 확인
+
+`flutter test`로 테스트용 응답에 대한 페이지 분할과 캐시 동작을 확인합니다. `flutter test --no-pub --reporter expanded tool/measure_catalog_test.dart`는 실제 프로젝트에 소량의 읽기 요청을 보냅니다. HTTP 헤더를 제외한 gzip 응답 본문 크기를 출력하므로 Supabase 대시보드의 과금 집계와는 차이가 있을 수 있습니다.

@@ -1,0 +1,380 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'package:flutter/services.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+const station = LatLng(36.351256, 127.3862931);
+
+const distance = Distance(roundResult: false);
+
+class Entry {
+  final String name, address, category, industry;
+  final String? id;
+  final LatLng? point;
+  const Entry(
+    this.name,
+    this.address,
+    this.point, {
+    this.id,
+    this.category = '',
+    this.industry = '',
+  });
+  factory Entry.fromRow(Map<String, Object?> r) => Entry(
+    r['name'] as String,
+    (r['address'] ?? r['detail']) as String,
+    r['lat'] == null
+        ? null
+        : LatLng((r['lat'] as num).toDouble(), (r['lon'] as num).toDouble()),
+    id: r['id'] as String?,
+    category: r['category'] as String? ?? '',
+    industry: r['industry'] as String? ?? '',
+  );
+}
+
+class Hit {
+  final Entry entry;
+  final double meters;
+  final int weight;
+  const Hit(this.entry, this.meters, {this.weight = 1});
+}
+
+class AreaResult {
+  final List<Hit> items;
+  final List<Hit> pins;
+  final int count;
+  final String version;
+
+  const AreaResult(this.items, this.pins, this.count, this.version);
+  bool get hasMore => items.length < count;
+
+  AreaResult append(AreaResult page) {
+    if (version != page.version || count != page.count || page.items.isEmpty) {
+      throw const HttpException('Catalog changed while loading list');
+    }
+    return AreaResult([...items, ...page.items], pins, count, version);
+  }
+}
+
+String formatDistance(double m) =>
+    m < 1000 ? '${m.round()}m' : '${(m / 1000).toStringAsFixed(1)}km';
+
+class CatalogInfoData {
+  final String date, version;
+  final int total, mapped;
+  CatalogInfoData.fromJson(Map<String, dynamic> data)
+    : date = (data['date'] as String).replaceAll('-', '.'),
+      version = data['version'] as String,
+      total = data['total'] as int,
+      mapped = data['mapped'] as int;
+}
+
+typedef CatalogRequest =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic> params);
+
+class Catalog {
+  final CatalogRequest request;
+  final void Function()? _close;
+  CatalogInfoData? info;
+  Catalog(this.request, [this._close]);
+
+  static Future<Catalog> open() async {
+    // Remove only the read-only data files copied by earlier preview builds.
+    final dir = await getDatabasesPath();
+    for (final v in ['v1', 'v2']) {
+      final path = p.join(dir, 'ontong-20261106-semas202506-$v.db');
+      if (await databaseExists(path)) await deleteDatabase(path);
+      final partial = File('$path.part');
+      if (await partial.exists()) await partial.delete();
+    }
+    final config = jsonDecode(
+      await rootBundle.loadString('assets/config/supabase.local.json'),
+    );
+    final endpoint = Uri.parse(config['SUPABASE_URL'] as String);
+    final key = config['SUPABASE_PUBLISHABLE_KEY'] as String;
+    if (endpoint.scheme != 'https' ||
+        !endpoint.host.endsWith('.supabase.co') ||
+        !key.startsWith('sb_publishable_')) {
+      throw const FormatException('Invalid public Supabase configuration');
+    }
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    Future<Map<String, dynamic>> send(Map<String, dynamic> params) async {
+      final req = await client.postUrl(
+        endpoint.resolve(
+          params.containsKey('mode')
+              ? '/rest/v1/rpc/ontong_map_v2'
+              : '/rest/v1/rpc/ontong_catalog',
+        ),
+      );
+      req.followRedirects = false;
+      req.headers.contentType = ContentType.json;
+      req.headers.set('apikey', key);
+      req.add(utf8.encode(jsonEncode(params)));
+      final response = await req.close();
+      final data = await response.transform(utf8.decoder).join();
+      if (response.statusCode != 200) {
+        throw HttpException('Catalog HTTP ${response.statusCode}');
+      }
+      return jsonDecode(data) as Map<String, dynamic>;
+    }
+
+    return Catalog(
+      (params) => send(params).timeout(const Duration(seconds: 15)),
+      () => client.close(force: true),
+    );
+  }
+
+  // Session-only LRU. Version checks always reach the server.
+  final _cache = <String, ({DateTime expires, Map<String, dynamic> data})>{};
+  final _inFlight = <String, Future<Map<String, dynamic>>>{};
+  static const pageSize = 40;
+
+  void close() {
+    _cache.clear();
+    _close?.call();
+  }
+
+  Future<Map<String, dynamic>> _read(Map<String, dynamic> params) {
+    if (params.isEmpty) return _fetch(params, null);
+    final key = jsonEncode(params);
+    final cached = _cache.remove(key);
+    if (cached != null && cached.expires.isAfter(DateTime.now())) {
+      _cache[key] = cached;
+      return Future.value(cached.data);
+    }
+    return _inFlight.putIfAbsent(
+      key,
+      () => _fetch(params, key).whenComplete(() {
+        _inFlight.remove(key);
+      }),
+    );
+  }
+
+  Future<Map<String, dynamic>> _fetch(
+    Map<String, dynamic> params,
+    String? key,
+  ) async {
+    final data = await request(params);
+    final next = CatalogInfoData.fromJson(data);
+    final current = info;
+    if (current != null && next.version != current.version) {
+      if (DateTime.parse(
+        next.version,
+      ).isBefore(DateTime.parse(current.version))) {
+        throw const HttpException('Stale catalog response');
+      }
+      _cache.clear();
+    }
+    info = next;
+    if (key != null) {
+      while (_cache.length >= 32) {
+        _cache.remove(_cache.keys.first);
+      }
+      _cache[key] = (
+        expires: DateTime.now().add(const Duration(minutes: 10)),
+        data: data,
+      );
+    }
+    return data;
+  }
+
+  Future<void> checkVersion() async {
+    await _read({});
+  }
+
+  static Hit _cluster(LatLng center, LatLng point, int weight) {
+    final entry = Entry(
+      '',
+      '',
+      point,
+      id: 'cell-${point.latitude}-${point.longitude}',
+    );
+    return Hit(entry, distance(center, point), weight: weight);
+  }
+
+  static List<Hit> _decode(LatLng center, List? rows) {
+    if (rows == null) return [];
+    return rows.map((row) {
+      if (row.length == 3) {
+        return _cluster(
+          center,
+          LatLng((row[0] as num).toDouble(), (row[1] as num).toDouble()),
+          row[2] as int,
+        );
+      }
+      final point = LatLng(
+        (row[3] as num).toDouble(),
+        (row[4] as num).toDouble(),
+      );
+      final entry = Entry(
+        row[1],
+        row.length > 5 ? row[5] : '',
+        point,
+        id: row[0],
+        category: row[2],
+      );
+      return Hit(entry, distance(center, point));
+    }).toList();
+  }
+
+  Future<AreaResult> viewport(
+    LatLng center,
+    List<double> box,
+    Set<String> groups, {
+    int offset = 0,
+    bool street = false,
+  }) async {
+    // Source building coordinates have six decimal places. Normalize floating
+    // point noise from the native map without shifting the visible boundaries.
+    final data = await _read({
+      'mode': street ? 'street' : 'viewport',
+      'box': [for (final bound in box) double.parse(bound.toStringAsFixed(6))],
+      'groups': groups.toList()..sort(),
+      'skip_rows': offset,
+    });
+    final items = _decode(center, data['items']);
+    final pins = data['pins'] == null ? items : _decode(center, data['pins']);
+    return AreaResult(
+      items,
+      pins,
+      data['count'] as int,
+      data['version'] as String,
+    );
+  }
+
+  Future<AreaResult> nearby(
+    LatLng center,
+    int radius,
+    Set<String> groups, {
+    int offset = 0,
+    bool Function()? cancelled,
+  }) async {
+    final dy = radius / 110000;
+    final dx = dy / math.max(.01, math.cos(center.latitude * math.pi / 180));
+    final area = [
+      center.latitude - dy,
+      center.latitude + dy,
+      center.longitude - dx,
+      center.longitude + dx,
+    ];
+    final box = [
+      for (var i = 0; i < 4; i++)
+        (i.isEven ? (area[i] * 1000).floor() : (area[i] * 1000).ceil()) / 1000,
+    ];
+    final categories = groups.toList()..sort();
+    final index = await _read({
+      'mode': 'buildings',
+      'box': box,
+      'groups': categories,
+    });
+    final version = index['version'] as String;
+    if (cancelled?.call() ?? false) return AreaResult([], [], 0, version);
+
+    // Keep the precise GPS coordinates on-device. The index contains only
+    // public building coordinates and counts, never full merchant rows.
+    final buildings = <({LatLng point, int count, double meters})>[];
+    var count = 0;
+    for (final row in (index['buildings'] as List? ?? const [])) {
+      final point = LatLng(
+        (row[0] as num).toDouble(),
+        (row[1] as num).toDouble(),
+      );
+      final meters = distance(center, point);
+      if (meters > radius) continue;
+      final n = row[2] as int;
+      buildings.add((point: point, count: n, meters: meters));
+      count += n;
+    }
+    if (offset >= count) return AreaResult([], [], count, version);
+    buildings.sort((a, b) {
+      final byDistance = a.meters.compareTo(b.meters);
+      if (byDistance != 0) return byDistance;
+      final byLat = a.point.latitude.compareTo(b.point.latitude);
+      return byLat != 0
+          ? byLat
+          : a.point.longitude.compareTo(b.point.longitude);
+    });
+
+    final cells = <(int, int), ({LatLng point, int count})>{};
+    final locations = <LatLng>[];
+    var skip = offset, needed = pageSize;
+    for (final b in buildings) {
+      if (offset == 0) {
+        final x = ((b.point.longitude - area[2]) * 6 / dx).floor().clamp(0, 11);
+        final y = ((b.point.latitude - area[0]) * 6 / dy).floor().clamp(0, 11);
+        final key = (x, y);
+        final prior = cells[key];
+        cells[key] = (
+          point: prior?.point ?? b.point,
+          count: (prior?.count ?? 0) + b.count,
+        );
+      }
+      if (needed <= 0) continue;
+      if (skip >= b.count && locations.isEmpty) {
+        skip -= b.count;
+      } else {
+        needed -= b.count - (locations.isEmpty ? skip : 0);
+        locations.add(b.point);
+      }
+    }
+    List<double> pair(LatLng p) => [p.latitude, p.longitude];
+    final page = await _read({
+      'mode': 'locations',
+      'groups': categories,
+      'locations': locations.map(pair).toList(),
+      'skip_rows': skip,
+      'preview': [
+        for (final cell in cells.values)
+          if (cell.count == 1 && !locations.contains(cell.point))
+            pair(cell.point),
+      ],
+    });
+    if (version != page['version']) {
+      throw const HttpException('Catalog changed during search');
+    }
+    final items = _decode(center, page['items']);
+    final singles = {
+      for (final hit in [...items, ..._decode(center, page['pins'])])
+        hit.entry.point!: hit,
+    };
+    final pins = [
+      for (final cell in cells.values)
+        if (cell.count == 1)
+          singles[cell.point]!
+        else
+          _cluster(center, cell.point, cell.count),
+    ];
+    return AreaResult(items, pins, count, version);
+  }
+
+  Future<Entry> detail(Entry entry) async {
+    if (entry.industry.isNotEmpty || entry.id == null) return entry;
+    final results = await _entries({
+      'ids': [entry.id!],
+    });
+    if (results.isEmpty) throw const HttpException('Merchant no longer listed');
+    return results.single;
+  }
+
+  Future<List<Entry>> _entries(Map<String, dynamic> params) async {
+    final data = await _read(params);
+    return [for (final row in data['items'] as List) Entry.fromRow(row)];
+  }
+
+  Future<List<Entry>> search(String input) async {
+    final q = input.trim();
+    if (q.isEmpty) return [];
+    return _entries({'keyword': q});
+  }
+
+  Future<List<Entry>> saved(Iterable<String> ids) async {
+    final list = ids.toList();
+    final records = <Entry>[];
+    for (var i = 0; i < list.length; i += 200) {
+      records.addAll(await _entries({'ids': list.skip(i).take(200).toList()}));
+    }
+    return records..sort((a, b) => a.name.compareTo(b.name));
+  }
+}
