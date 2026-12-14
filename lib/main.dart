@@ -552,6 +552,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                         },
                       ),
                     ),
+                    StoreContact(store),
                     const Divider(),
                     const SizedBox(height: 8),
                     Text(

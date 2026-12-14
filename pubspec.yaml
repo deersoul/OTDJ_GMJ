@@ -1,7 +1,7 @@
 name: ontong_map
 description: 온통대전 가맹점 지도
 publish_to: none
-version: 0.1.2+3
+version: 0.1.3+4
 environment:
   sdk: ^3.8.1
 dependencies:

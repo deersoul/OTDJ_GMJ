@@ -27,6 +27,53 @@ Future<void> openLink(BuildContext context, Uri uri) async {
   }
 }
 
+class StoreContact extends StatelessWidget {
+  final Entry store;
+  final Future<void> Function(BuildContext, Uri) open;
+  const StoreContact(this.store, {super.key, this.open = openLink});
+
+  // Only allow formatted business numbers. Never forward dialer control codes.
+  static final _number = RegExp(
+    r'^(?:042-[2-9]\d{2,3}-\d{4}|070-\d{4}-\d{4}|050[2-8]-\d{3,4}-\d{4}|1[568]\d{2}-\d{4})$',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = store.phone;
+    if (phone != null && _number.hasMatch(phone)) {
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          onPressed: () => open(
+            context,
+            Uri(scheme: 'tel', path: phone.replaceAll('-', '')),
+          ),
+          icon: const Icon(Icons.call_rounded, size: 19),
+          label: Text('전화하기  $phone', textAlign: TextAlign.center),
+        ),
+      );
+    }
+    // Drop floor/unit details. Keep the district and building to distinguish branches.
+    final address = store.address.split(RegExp(r'[,（(]')).first.trim();
+    final query = '$address ${store.name}'.trim();
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () => open(
+          context,
+          Uri(
+            scheme: 'https',
+            host: 'map.naver.com',
+            pathSegments: ['p', 'search', query],
+          ),
+        ),
+        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+        label: const Text('네이버에서 업체 정보 보기', textAlign: TextAlign.center),
+      ),
+    );
+  }
+}
+
 class StoreRow extends StatelessWidget {
   final Entry entry;
   final String? trailing;
@@ -280,6 +327,14 @@ class CatalogInfo extends StatelessWidget {
             trailing: const Icon(Icons.open_in_new),
             onTap: () => openLink(context, Uri.parse(url)),
           ),
+        const Divider(),
+        const Text(
+          '매장 연락처',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+        const Text(
+          '대전 자치구 공공자료와 전국주유소표준데이터에서 상호와 주소를 대조했습니다. 번호가 바뀌었을 수 있으니 통화 시 매장명을 확인해 주세요. 번호가 없을 때는 버튼을 누르면 매장 주소와 상호로 네이버지도를 검색합니다.',
+        ),
         const Divider(),
         const Text(
           '내 위치와 저장 정보',

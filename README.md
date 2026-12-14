@@ -6,18 +6,18 @@
 
 ## Android 다운로드
 
-**[온통대전-온통쓸지도 v0.1.2 APK 다운로드 · 44.8 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.2/ontong-map-v0.1.2-arm64-v8a.apk)**
+**[온통대전-온통쓸지도 v0.1.3 APK 다운로드 · 44.8 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.3/ontong-map-v0.1.3-arm64-v8a.apk)**
 
-[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.2) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
+[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.3) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
 
 Android 6.0 이상 ARM64 기기용 테스트 서명 빌드입니다. 휴대폰에서 위 링크를 눌러 APK를 내려받고 파일을 열어 설치하세요. 지도와 가맹점 검색에는 인터넷 연결이 필요합니다.
 
 <details>
 <summary>설치 파일 확인</summary>
 
-- 파일명 `ontong-map-v0.1.2-arm64-v8a.apk`
+- 파일명 `ontong-map-v0.1.3-arm64-v8a.apk`
 - 패키지 `kr.ontongmap.ontong_map`
-- SHA-256 `6e56b397b57443179113ed7d8168646cf5311eee4e76fb7a71c44ad848f75968`
+- SHA-256 `84fac5407c49c50e901a3b01fcedb43a607f6ef951cbf47d4143d13995e636e8`
 
 </details>
 
@@ -28,8 +28,9 @@ Android 6.0 이상 ARM64 기기용 테스트 서명 빌드입니다. 휴대폰�
 1. ‘내 위치 주변 검색’ 또는 ‘시청역 주변 검색’을 누르거나 원하는 동네를 검색합니다.
 2. 주유소, 음식점, 약국 등 원하는 업종을 하나 이상 선택합니다. 지도를 옮기면 화면 영역 모드에서 주변 가맹점이 자동으로 바뀝니다.
 3. 숫자 핀을 누르면 지도가 확대됩니다. 매장 핀이나 목록을 누르면 해당 위치와 상세 정보를 함께 볼 수 있습니다.
+4. v0.1.3부터 매장 상세 화면에 공개 전화번호가 있으면 ‘전화하기’를 눌러 전화 앱에서 번호를 확인한 후 직접 발신할 수 있습니다. 번호가 없으면 ‘네이버에서 업체 정보 보기’로 매장 상호와 주소를 검색합니다. 검색 결과에 같은 이름의 다른 지점이 있을 수 있으니 주소를 확인하세요.
 
-<img src="docs/images/location.png" width="245" alt="검색창 오른쪽의 내위치 버튼과 현재 위치를 중심으로 한 첫 화면"> <img src="docs/images/map.png" width="245" alt="시청역 주변 가맹점 지도와 거리순 목록"> <img src="docs/images/detail.png" width="245" alt="선택한 가맹점의 위치와 상세 주소">
+<img src="docs/images/location.png" width="245" alt="검색창 오른쪽의 내위치 버튼과 현재 위치를 중심으로 한 첫 화면"> <img src="docs/images/map.png" width="245" alt="시청역 주변 가맹점 지도와 거리순 목록"> <img src="docs/images/detail.png" width="245" alt="매장 위치와 공개 전화번호가 표시된 전화하기 버튼">
 
 ## 소스에서 실행하기
 
@@ -77,6 +78,14 @@ flutter run
 
 가맹점명·주소·업종 기준 중복 정리 후 87,355건이며 도로명·구·건물번호가 일치하는 73,269건에 건물 단위 좌표가 있습니다. 좌표가 없는 매장도 이름과 주소로 검색됩니다. 최신 결제 및 캐시백 적용 여부는 매장 확인이 필요합니다.
 
+### 매장 전화번호
+
+온통대전 가맹점 파일은 전화번호를 제공하지 않습니다. [전국주유소표준데이터](https://www.data.go.kr/data/15129441/standard.do)와 대전 5개 자치구가 공개한 의료기관, 약국, 음식점, 미용업 등 [공공데이터포털](https://www.data.go.kr/) 파일을 대조했습니다. 자료별 식별번호와 사용 열은 [전화번호 대조 도구](tool/build_contacts.py)의 `FILES`와 `FUEL`에 있습니다.
+
+상호(공백과 대소문자 제외), 구, 도로명, 건물번호가 일치하는 가맹점이 하나일 때만 번호를 사용합니다. 층·호수가 서로 다르거나 번호가 여러 개면 표시하지 않습니다. 개인 휴대전화는 제외하고 042, 070, 일부 050 및 전국 대표번호 형식만 사용합니다. 기준일이 2년을 넘긴 번호는 조회에서 제외합니다. 실제 번호는 변경되었을 수 있습니다.
+
+상세 정보가 포함된 기존 이름 검색과 ID 조회 응답에만 번호를 추가합니다. 전화번호부를 앱에 저장하지 않습니다. 네이버 검색은 사용자가 버튼을 눌렀을 때 매장 주소와 이름을 외부로 전달합니다. GPS 좌표는 검색 링크에 포함하지 않습니다.
+
 ## 서버 갱신
 
 별도 Supabase 프로젝트에서 [마이그레이션 SQL](supabase/migrations)을 번호 순서대로 실행합니다. 첫 번째 SQL 실행 후 아래 순서대로 건물 좌표를 먼저 등록합니다.
@@ -93,6 +102,7 @@ python tool/seed_points.py build/server.db build/seed
 - `004_schedule.sql`은 pg_cron에 한국 시간 매일 04:15, 16:15 갱신을 등록합니다. PC가 꺼져도 동작합니다. 서버는 공공데이터포털의 [메타데이터](https://www.data.go.kr/catalog/15178402/fileData.json)를 확인하고 새 기준일인 경우에만 포털의 공개 파일 내려받기 절차로 CSV를 가져옵니다. 서비스키를 쓰는 OpenAPI가 아닙니다.
 - `005_viewport.sql`은 화면 경계와 업종에 따라 전체 집계와 목록을 함께 조회하는 API입니다.
 - `006_map_v2.sql`은 0.1.1부터 사용하는 `ontong_map_v2`를 추가합니다. 기존 앱의 RPC는 유지합니다. 새 앱에서도 버전과 이름 검색, ID 조회에는 `ontong_catalog`를 사용합니다.
+- `007_contacts.sql`은 비공개 연락처 테이블과 조회 기능을 추가합니다. 기존 가맹점 자동 갱신과 별도로 전화번호 자료는 아래 절차로 갱신합니다.
 - 공개 파일 페이지나 다운로드 양식이 바뀌거나 다중 행 CSV, 비정상 행 수, 대폭 줄어든 좌표 대조율이 감지되면 갱신이 실패하고 기존 버전은 유지됩니다. 같은 기준일의 수정이나 새 좌표 자료는 별도 재처리가 필요합니다. 서버에서 최신 기준일을 반영하면 앱을 다시 설치할 필요가 없습니다.
 
 ```sql
@@ -101,6 +111,17 @@ select start_time, status, return_message from cron.job_run_details
 where jobid = (select jobid from cron.job where jobname='ontong-catalog-sync')
 order by start_time desc limit 10;
 ```
+
+### 전화번호 자료 갱신
+
+Python 3.11 이상과 requests를 사용합니다. 서버와 같은 버전의 가맹점 자료로 만든 `build/server.db`가 필요합니다. 아래 명령은 공공자료를 받아 대조한 후 SQL 파일을 생성합니다.
+
+```sh
+python tool/test_contacts.py
+python tool/build_contacts.py build/server.db build/phones --download
+```
+
+자료별 건수를 검토하고 전용 Supabase에서 `build/phones/contacts.sql`을 실행합니다. 가맹점 ID가 서버와 다르거나 전화번호 건수가 기존의 75% 미만이면 트랜잭션이 취소됩니다. 매장명·주소·업종이 바뀌어 ID가 변경되면 다음 대조까지 네이버 검색을 제공합니다. 원본과 생성된 SQL은 Git에 올리지 않습니다.
 
 ## 전송량 확인
 

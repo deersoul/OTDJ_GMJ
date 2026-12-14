@@ -13,12 +13,14 @@ const distance = Distance(roundResult: false);
 class Entry {
   final String name, address, category, industry;
   final String? id;
+  final String? phone;
   final LatLng? point;
   const Entry(
     this.name,
     this.address,
     this.point, {
     this.id,
+    this.phone,
     this.category = '',
     this.industry = '',
   });
@@ -29,6 +31,7 @@ class Entry {
         ? null
         : LatLng((r['lat'] as num).toDouble(), (r['lon'] as num).toDouble()),
     id: r['id'] as String?,
+    phone: r['phone'] as String?,
     category: r['category'] as String? ?? '',
     industry: r['industry'] as String? ?? '',
   );
