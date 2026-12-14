@@ -8,20 +8,24 @@
 
 ## Android 다운로드
 
-**[온통쓸지도 v0.1.5 APK 다운로드 · 44.9 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.5/ontong-map-v0.1.5-arm64-v8a.apk)**
+**[온통쓸지도 v0.1.6 APK 다운로드 · 44.9 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.6/ontong-map-v0.1.6-arm64-v8a.apk)**
 
 Android 7.0 이상 ARM64 기기에서 사용할 수 있습니다. 휴대폰으로 APK를 내려받고 파일을 열어 설치하세요. 지도와 가맹점 검색에는 인터넷 연결이 필요합니다.
 
-**v0.1.4 이하 사용자 안내**  이번 버전부터 앱 서명 키가 바뀌어 기존 APK 위에 바로 설치할 수 없습니다. 앱을 삭제하면 즐겨찾기와 최근 검색어가 사라질 수 있으니 필요한 목록을 먼저 기록해 두세요. 기존 앱을 삭제한 다음 v0.1.5를 설치하면 됩니다.
+장소 검색 화면에서 대전역·둔산동·시청역 바로가기와 최근 검색어 버튼의 글자가 보이지 않던 문제를 수정했습니다.
 
-[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.5) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
+**v0.1.5 사용자**는 기존 앱을 삭제하지 않고 바로 업데이트할 수 있습니다.
+
+**v0.1.4 이하 사용자**는 앱 서명 키가 달라 기존 앱을 삭제한 후 설치해야 합니다. 삭제하면 즐겨찾기와 최근 검색어가 사라질 수 있으니 필요한 목록을 먼저 기록해 두세요.
+
+[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.6) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
 
 <details>
 <summary>설치 파일 확인</summary>
 
-- 파일명 `ontong-map-v0.1.5-arm64-v8a.apk`
+- 파일명 `ontong-map-v0.1.6-arm64-v8a.apk`
 - 패키지 `kr.ontongmap.ontong_map`
-- SHA-256 `b0f5c49f0150cb12379db66c006ddfba088c36511953d2f12c928ee1366a52d1`
+- SHA-256 `741d368e2f88922979e6e8d78eb7502ab9121155de6334f3549a0e1f262a3e52`
 
 </details>
 

@@ -44,7 +44,11 @@ class OntongApp extends StatelessWidget {
         backgroundColor: Colors.white,
         selectedColor: brandInk,
         padding: const EdgeInsets.symmetric(horizontal: 4),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+        labelStyle: const TextStyle(
+          color: brandInk,
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
+        ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: brandPaper,
