@@ -336,19 +336,8 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
         }
         return;
       }
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        if (!automatic && stillRelevant()) {
-          _message(
-            '휴대폰 위치 서비스를 켜 주세요.',
-            action: SnackBarAction(
-              label: '설정',
-              onPressed: Geolocator.openLocationSettings,
-            ),
-          );
-        }
-        return;
-      }
-      if (!stillRelevant()) return;
+      // Android's native LocationManager checks service availability itself.
+      // A separate Play Services settings query can hang before the GPS timeout.
       final timeout = Duration(seconds: automatic ? 10 : 20);
       final settings = Platform.isAndroid
           ? AndroidSettings(
@@ -385,6 +374,16 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
         revision++;
         focusRevision++;
       });
+    } on LocationServiceDisabledException {
+      if (!automatic && stillRelevant()) {
+        _message(
+          '휴대폰 위치 서비스를 켜 주세요.',
+          action: SnackBarAction(
+            label: '설정',
+            onPressed: Geolocator.openLocationSettings,
+          ),
+        );
+      }
     } catch (_) {
       if (!automatic && stillRelevant()) {
         _message('위치를 확인할 수 없습니다. 동네나 장소를 검색해 주세요.');

@@ -8,9 +8,11 @@ Future<LocationPermission> locationAccess({
   required Future<void> Function() remember,
   required Future<LocationPermission> Function() request,
 }) async {
-  final current = await check();
+  // Bound platform checks but leave the actual permission dialog to the user.
+  const limit = Duration(seconds: 4);
+  final current = await check().timeout(limit);
   if (current != LocationPermission.denied) return current;
-  if (automatic && await wasAsked()) return current;
-  await remember();
+  if (automatic && await wasAsked().timeout(limit)) return current;
+  await remember().timeout(limit);
   return request();
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:ontong_map/location_access.dart';
@@ -45,6 +46,22 @@ void main() {
     permission = LocationPermission.deniedForever;
     expect(await access(), LocationPermission.deniedForever);
     await access(automatic: false);
+    expect(requests, 0);
+  });
+  testWidgets('시스템 권한 확인이 응답하지 않으면 대기를 끝낸다', (tester) async {
+    final pending = locationAccess(
+      automatic: true,
+      check: () => Completer<LocationPermission>().future,
+      wasAsked: () async => false,
+      remember: () async {},
+      request: () async {
+        requests++;
+        return LocationPermission.whileInUse;
+      },
+    );
+    final result = expectLater(pending, throwsA(isA<TimeoutException>()));
+    await tester.pump(const Duration(seconds: 5));
+    await result;
     expect(requests, 0);
   });
 }

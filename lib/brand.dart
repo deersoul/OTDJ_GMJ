@@ -198,22 +198,49 @@ class ExplorerHeader extends StatelessWidget {
                     ),
                     Container(
                       width: 1,
-                      height: 21,
+                      height: 30,
                       color: const Color(0xffdce8e5),
                     ),
-                    IconButton(
-                      tooltip: '내 위치',
+                    TextButton(
                       onPressed: onLocate,
-                      icon: locating
-                          ? const SizedBox.square(
-                              dimension: 19,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                      style: TextButton.styleFrom(
+                        foregroundColor: brandTeal,
+                        disabledForegroundColor: brandTeal,
+                        minimumSize: const Size(56, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        shape: const RoundedRectangleBorder(),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (locating)
+                            const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: brandTeal,
+                              ),
                             )
-                          : const Icon(
-                              Icons.my_location_rounded,
-                              color: brandTeal,
-                              size: 20,
+                          else
+                            const Icon(Icons.my_location_rounded, size: 20),
+                          const SizedBox(height: 2),
+                          Text(
+                            '내위치',
+                            semanticsLabel: locating
+                                ? '현재 위치 확인 중'
+                                : '내 위치로 이동',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              height: 1.15,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -.3,
                             ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
