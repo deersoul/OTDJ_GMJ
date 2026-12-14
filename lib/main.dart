@@ -12,6 +12,7 @@ import 'catalog.dart';
 import 'category_filter.dart';
 import 'components.dart';
 import 'merchant_map.dart';
+import 'location_access.dart';
 
 void main() => runApp(const OntongApp());
 
@@ -101,6 +102,9 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_locate(automatic: true));
+    });
   }
 
   @override
@@ -110,9 +114,16 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  bool _backgrounded = false;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && catalog != null) _checkVersion();
+    // The permission sheet also causes a short inactive/resumed transition.
+    if (state == AppLifecycleState.paused) _backgrounded = true;
+    if (state == AppLifecycleState.resumed && _backgrounded) {
+      _backgrounded = false;
+      if (catalog != null) _checkVersion();
+    }
   }
 
   Future<void> _checkVersion() async {
@@ -290,39 +301,29 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _locate({bool prompt = true}) async {
-    if (locating || catalog == null) return;
+  Future<void> _locate({bool automatic = false}) async {
+    if (locating) return;
     final initialFocus = focusRevision;
+    final initialQuery = revision;
+    bool stillRelevant() =>
+        mounted &&
+        initialFocus == focusRevision &&
+        initialQuery == revision &&
+        (!automatic || mapKey.currentState?.moved != true);
     setState(() => locating = true);
     try {
-      var permission = await Geolocator.checkPermission();
-      if (!prompt &&
-          ![
-            LocationPermission.always,
-            LocationPermission.whileInUse,
-          ].contains(permission)) {
-        return;
-      }
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        if (prompt) {
-          _message(
-            '휴대폰 위치 서비스를 켜 주세요.',
-            action: SnackBarAction(
-              label: '설정',
-              onPressed: Geolocator.openLocationSettings,
-            ),
-          );
-        }
-        return;
-      }
-      if (permission == LocationPermission.denied && prompt) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (![
-        LocationPermission.always,
-        LocationPermission.whileInUse,
-      ].contains(permission)) {
-        if (prompt) {
+      const key = 'locationPromptShown';
+      final permission = await locationAccess(
+        automatic: automatic,
+        check: Geolocator.checkPermission,
+        wasAsked: () async => await prefs.getBool(key) ?? false,
+        remember: () => prefs.setBool(key, true),
+        request: Geolocator.requestPermission,
+      );
+      if (!stillRelevant()) return;
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        if (!automatic) {
           _message(
             '내 위치를 사용하려면 위치 권한을 허용해 주세요. 장소 검색은 계속 이용할 수 있어요.',
             action: permission == LocationPermission.deniedForever
@@ -335,24 +336,59 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
         }
         return;
       }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (!automatic && stillRelevant()) {
+          _message(
+            '휴대폰 위치 서비스를 켜 주세요.',
+            action: SnackBarAction(
+              label: '설정',
+              onPressed: Geolocator.openLocationSettings,
+            ),
+          );
+        }
+        return;
+      }
+      if (!stillRelevant()) return;
+      final timeout = Duration(seconds: automatic ? 10 : 20);
       final settings = Platform.isAndroid
           ? AndroidSettings(
               accuracy: LocationAccuracy.high,
               forceLocationManager: true,
-              timeLimit: const Duration(seconds: 20),
+              timeLimit: timeout,
             )
-          : const LocationSettings(
+          : LocationSettings(
               accuracy: LocationAccuracy.high,
-              timeLimit: Duration(seconds: 20),
+              timeLimit: timeout,
             );
       final position = await Geolocator.getCurrentPosition(
         locationSettings: settings,
       );
-      if (!mounted || focusRevision != initialFocus) return;
-      gps = LatLng(position.latitude, position.longitude);
-      _move(gps!, '내 위치');
+      // A late fix must never replace a search or pan made while GPS was pending.
+      if (!stillRelevant()) return;
+      final point = LatLng(position.latitude, position.longitude);
+      setState(() {
+        gps = point;
+        center = point;
+        place = '내 위치';
+        selected = null;
+        bounds = null;
+        streetLevel = false;
+        if (layout == _Layout.list) layout = _Layout.split;
+        hits = [];
+        areaResult = null;
+        searched = false;
+        if (catalog != null) {
+          failure = null;
+          busy = false;
+        }
+        loadingMore = false;
+        revision++;
+        focusRevision++;
+      });
     } catch (_) {
-      if (prompt) _message('위치를 확인할 수 없습니다. 동네나 장소를 검색해 주세요.');
+      if (!automatic && stillRelevant()) {
+        _message('위치를 확인할 수 없습니다. 동네나 장소를 검색해 주세요.');
+      }
     } finally {
       if (mounted) setState(() => locating = false);
     }
@@ -774,10 +810,14 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                                 color: brandTeal,
                               ),
                               const SizedBox(height: 12),
-                              const Text(
-                                '동네나 상호를 검색하거나 내 위치를 눌러 보세요.',
+                              Text(
+                                locating
+                                    ? '현재 위치를 확인하고 있어요.'
+                                    : gps != null
+                                    ? '업종을 선택하거나 내 주변 가맹점을 검색해 보세요.'
+                                    : '동네나 상호를 검색하거나 내 위치를 눌러 보세요.',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: brandMuted),
+                                style: const TextStyle(color: brandMuted),
                               ),
                               const SizedBox(height: 16),
                               FilledButton.icon(

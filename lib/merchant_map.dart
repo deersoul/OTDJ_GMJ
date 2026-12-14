@@ -168,8 +168,13 @@ class MerchantMapState extends State<MerchantMap> {
         return;
       }
       final radius = widget.searchRadius;
-      if (radius == null) return;
       final center = widget.center;
+      if (radius == null) {
+        await controller?.updateCamera(
+          NCameraUpdate.scrollAndZoomTo(target: nativePoint(center), zoom: 16),
+        );
+        return;
+      }
       final lat = radius / 110000;
       final lon =
           lat / math.max(.01, math.cos(center.latitude * math.pi / 180));
@@ -446,7 +451,8 @@ class MerchantMapState extends State<MerchantMap> {
                       _pendingArea = false;
                       searchArea();
                     } else if (widget.searchRadius != null ||
-                        widget.selected != null) {
+                        widget.selected != null ||
+                        widget.location != null) {
                       _focus();
                     }
                     _redraw();

@@ -6,24 +6,26 @@
 
 ## Android 다운로드
 
-**[온통대전-온통쓸지도 v0.1.1 APK 다운로드 · 44.7 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.1/ontong-map-v0.1.1-arm64-v8a.apk)**
+**[온통대전-온통쓸지도 v0.1.2 APK 다운로드 · 44.8 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.2/ontong-map-v0.1.2-arm64-v8a.apk)**
 
-[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.1) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
+[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.2) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
 
 Android 6.0 이상 ARM64 기기용 테스트 서명 빌드입니다. 휴대폰에서 위 링크를 눌러 APK를 내려받고 파일을 열어 설치하세요. 지도와 가맹점 검색에는 인터넷 연결이 필요합니다.
 
 <details>
 <summary>설치 파일 확인</summary>
 
-- 파일명 `ontong-map-v0.1.1-arm64-v8a.apk`
+- 파일명 `ontong-map-v0.1.2-arm64-v8a.apk`
 - 패키지 `kr.ontongmap.ontong_map`
-- SHA-256 `0e25c591e86be8b5a0c722824aa3500ba4fe7284efe501fc7802e23c401dc336`
+- SHA-256 `b9d4370153fd1c282f3775e927bc64589c0017849eea5aee561a565ab52d8986`
 
 </details>
 
 ## 사용 방법
 
-1. 동네 이름을 검색하거나 내 위치에서 가까운 가맹점을 찾습니다.
+처음 실행하면 위치 권한을 한 번 요청합니다. 허용하면 앱을 새로 열 때마다 현재 위치를 지도 중앙에 표시합니다. 권한을 거부했거나 위치를 확인할 수 없으면 대전 시청역에서 시작합니다. 거부한 뒤에는 앱을 열 때 다시 묻지 않습니다. 필요할 때 검색창 오른쪽의 ‘내 위치’를 누르세요.
+
+1. ‘내 위치 주변 검색’ 또는 ‘시청역 주변 검색’을 누르거나 원하는 동네를 검색합니다.
 2. 주유소, 음식점, 약국 등 원하는 업종을 하나 이상 선택합니다. 지도를 옮기면 화면 영역 모드에서 주변 가맹점이 자동으로 바뀝니다.
 3. 숫자 핀을 누르면 지도가 확대됩니다. 매장 핀이나 목록을 누르면 해당 위치와 상세 정보를 함께 볼 수 있습니다.
 
@@ -57,7 +59,7 @@ flutter run
 
 ## 검색과 저장
 
-앱 실행 및 포그라운드 복귀 시 `POST /rest/v1/rpc/ontong_catalog`에 빈 객체를 보내 서버 기준일·버전·건수만 확인합니다. 가맹점 전체 DB를 APK에 넣지 않습니다. 예전 테스트 앱이 복사한 읽기 전용 DB는 최초 실행 시 제거합니다. 기기에는 최근 검색어 6개와 즐겨찾기 ID를 남깁니다.
+앱 실행 및 포그라운드 복귀 시 `POST /rest/v1/rpc/ontong_catalog`에 빈 객체를 보내 서버 기준일·버전·건수만 확인합니다. 가맹점 전체 DB를 APK에 넣지 않습니다. 예전 테스트 앱이 복사한 읽기 전용 DB는 최초 실행 시 제거합니다. 위치 확인만으로는 가맹점 목록을 요청하지 않습니다. 앱은 기기에 최근 검색어 6개, 즐겨찾기 ID, 권한을 요청한 적이 있는지만 저장합니다. 현재 위치 좌표는 파일에 저장하지 않습니다.
 
 - 검색어 입력 후 350ms가 지나면 장소 최대 8건과 가맹점 최대 80건을 조회합니다. 위치가 확인되지 않은 매장도 포함합니다.
 - 같은 요청은 10분 동안 최대 32개까지 메모리에서 재사용합니다. 진행 중인 같은 요청은 합치고, 서버 버전이 바뀌면 기존 결과를 비웁니다. 앱을 닫아 프로세스가 끝나면 캐시도 사라집니다. 실행·복귀 시 버전 조회는 항상 서버에 요청합니다.
