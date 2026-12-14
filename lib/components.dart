@@ -359,6 +359,24 @@ class SourcePage extends StatelessWidget {
             ),
             for (final source in primarySources) link(source),
             const Divider(height: 32),
+            const Text('폐업 정보', style: _sectionTitle),
+            const Text(
+              '행정안전부 지방행정 인허가 자료 중 대전 지역 22종을 사용합니다. 주유소, 음식점, 카페, 제과점, 약국, 병의원, 미용실 등에서 업종·상호·도로명주소를 대조합니다. 휴업 중이거나 매장이 확실하지 않으면 제외하지 않습니다.',
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('행정안전부 · 업종별 인허가 자료'),
+              subtitle: const Text('석유판매업 등 22종의 출처와 이용 방법'),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+              onTap: () => openLink(
+                context,
+                Uri.https(
+                  'github.com',
+                  '/deersoul/OTDJ_GMJ/blob/main/docs/licenses.md',
+                ),
+              ),
+            ),
+            const Divider(height: 32),
             const Text('공개 연락처', style: _sectionTitle),
             const Text(
               '대전 자치구 자료와 전국주유소표준데이터를 별도로 갱신합니다. 상호와 건물 주소가 일치하는 공개 사업장 번호만 표시하며, 번호가 없거나 매칭이 불분명하면 네이버지도 검색을 제공합니다. 통화 전 매장명을 확인해 주세요.',
@@ -486,10 +504,17 @@ class CatalogInfo extends StatelessWidget {
           Text(
             info == null
                 ? '자료 기준일 확인 전'
-                : '${info!.date} 기준 가맹점 ${info!.total}곳 중 건물 위치가 확인된 ${info!.mapped}곳을 지도에 표시합니다.',
+                : '대전시 자료 기준일은 ${info!.date}입니다. 검색 가능한 가맹점 ${info!.total}건 중 건물 위치가 확인된 ${info!.mapped}건을 지도에 표시합니다.',
           ),
           const Text(
             '대전시 가맹점 원본의 갱신 여부를 하루 두 번 확인합니다. 연락처는 별도 자료로 실제와 다를 수 있습니다.',
+          ),
+          const SizedBox(height: 14),
+          const Text('폐업 가맹점 제외', style: _sectionTitle),
+          if (info?.licenseCheck != null)
+            Text('지원 업종 전체 대조일 · ${info!.licenseCheck}'),
+          const Text(
+            '매일 지원 업종의 인허가 자료를 대조해 폐업이 확인된 매장을 숨깁니다. 인허가 자료가 없는 업종이나 신고 반영이 늦은 곳은 폐업 후에도 표시될 수 있습니다.',
           ),
           const SizedBox(height: 14),
           const Text('내 위치와 저장 정보', style: _sectionTitle),

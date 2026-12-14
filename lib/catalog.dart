@@ -66,9 +66,11 @@ String formatDistance(double m) =>
 
 class CatalogInfoData {
   final String date, version;
+  final String? licenseCheck;
   final int total, mapped;
   CatalogInfoData.fromJson(Map<String, dynamic> data)
     : date = (data['date'] as String).replaceAll('-', '.'),
+      licenseCheck = (data['licenseCheck'] as String?)?.replaceAll('-', '.'),
       version = data['version'] as String,
       total = data['total'] as int,
       mapped = data['mapped'] as int;

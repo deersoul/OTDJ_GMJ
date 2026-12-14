@@ -29,6 +29,32 @@ void main() {
   });
   const box = [36.2, 36.5, 127.2, 127.6];
   const short = ['a', '시청점', '약국', 36.3512, 127.3863, '대전 서구'];
+  test('폐업 대조 후 같은 범위의 캐시에서 핀과 집계가 함께 사라진다', () async {
+    var closed = false;
+    final catalog = Catalog(
+      (p) async => {
+        ...meta,
+        if (closed) 'version': '2026-12-15T01:00:00Z',
+        if (p.isNotEmpty) ...{
+          'count': closed ? 0 : 1,
+          'items': closed ? null : [short],
+          'pins': null,
+        },
+      },
+    );
+    for (final street in [true, false]) {
+      final result = await catalog.viewport(station, box, {}, street: street);
+      expect(result.pins, hasLength(1));
+    }
+    closed = true;
+    await catalog.checkVersion();
+    for (final street in [true, false]) {
+      final result = await catalog.viewport(station, box, {}, street: street);
+      expect(result.pins, isEmpty);
+      expect(result.items, isEmpty);
+      expect(result.count, 0);
+    }
+  });
 
   test('반경 검색은 건물 수를 먼저 받고 현재 목록과 실제 반경만 표시한다', () async {
     final calls = <Map<String, dynamic>>[];

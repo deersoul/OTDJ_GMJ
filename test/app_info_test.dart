@@ -1,9 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ontong_map/brand.dart';
+import 'package:ontong_map/catalog.dart';
 import 'package:ontong_map/components.dart';
 
 void main() {
+  testWidgets('가맹점 자료와 인허가 대조 날짜를 구분한다', (tester) async {
+    final data = {
+      'date': '2026-11-06',
+      'total': 100,
+      'mapped': 90,
+      'version': '2026-12-14T01:00:00Z',
+    };
+    expect(CatalogInfoData.fromJson(data).licenseCheck, isNull);
+    final info = CatalogInfoData.fromJson({
+      ...data,
+      'licenseCheck': '2026-12-14',
+    });
+    await tester.pumpWidget(MaterialApp(home: CatalogInfo(info: info)));
+    await tester.scrollUntilVisible(
+      find.text('지원 업종 전체 대조일 · 2026.12.14'),
+      180,
+    );
+    expect(find.textContaining('대전시 자료 기준일은 2026.11.06'), findsOneWidget);
+    expect(find.textContaining('검색 가능한 가맹점 100건'), findsOneWidget);
+  });
+
   testWidgets('사용 가능 안내에 가맹점 자료 기준일을 표시한다', (tester) async {
     for (final date in ['2026.11.06', '2027.02.01']) {
       await tester.pumpWidget(

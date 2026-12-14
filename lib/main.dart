@@ -76,6 +76,7 @@ enum _Layout { split, expanded, list }
 class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
   final mapKey = GlobalKey<MerchantMapState>();
   Entry? selected;
+  String? selectedVersion;
   AreaResult? areaResult;
   bool streetLevel = false, loadingMore = false;
   Catalog? catalog;
@@ -136,7 +137,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     try {
       await db.checkVersion();
       if (!mounted || db != catalog) return;
-      if (searched && previous != null && previous != db.info?.version) {
+      if (searched && (areaResult?.version ?? previous) != db.info?.version) {
         await _refresh();
       } else {
         setState(() {});
@@ -269,6 +270,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
       bounds = area;
       streetLevel = street;
       selected = store;
+      selectedVersion = catalog?.info?.version;
       if (area == null) focusRevision++;
     });
     _refresh();
@@ -293,6 +295,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     setState(() {
       if (layout == _Layout.list) layout = _Layout.split;
       selected = e;
+      selectedVersion = areaResult?.version ?? catalog?.info?.version;
       focusRevision++;
     });
   }
@@ -676,7 +679,11 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                 flex: 5,
                 child: MerchantMap(
                   key: mapKey,
-                  selected: selected,
+                  // A selection is a separate overlay, outside the pin list.
+                  // Never reinsert a pin from a superseded catalog snapshot.
+                  selected: selectedVersion == catalog?.info?.version
+                      ? selected
+                      : null,
                   onAreaUnavailable: _refresh,
                   center: center,
                   location: gps,
