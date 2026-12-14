@@ -96,7 +96,7 @@ class CategoryFilter extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(12),
                                     side: BorderSide(
                                       color: draft.contains(name)
-                                          ? brandTeal
+                                          ? brandPrimary
                                           : const Color(0xffd5dfe2),
                                     ),
                                   ),
@@ -112,7 +112,7 @@ class CategoryFilter extends StatelessWidget {
                                       horizontal: 4,
                                     ),
                                     dense: true,
-                                    activeColor: brandTeal,
+                                    activeColor: brandPrimary,
                                     title: Text(
                                       name,
                                       style: const TextStyle(

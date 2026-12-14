@@ -1,71 +1,91 @@
 import 'package:flutter/material.dart';
 
-const brandTeal = Color(0xff007d80);
-const brandInk = Color(0xff182f4b);
-const brandPaper = Color(0xfffffdf8);
-const brandMuted = Color(0xff56677a);
-const appName = '온통대전-온통쓸지도';
+const brandPrimary = Color(0xff3d40b9);
+const brandInk = Color(0xff1b2147);
+const brandPaper = Color(0xfffdfdff);
+const brandMuted = Color(0xff565f78);
+const brandMist = Color(0xffeff2ff);
+const brandLime = Color(0xffdcff69);
+const appName = '온통쓸지도';
+const appCategory = '대전 지역화폐';
+const appDescription = '대전 지역화폐 가맹점 지도';
+const unofficial = '대전광역시와 지역화폐 운영사를 대표하지 않는 비공식 앱입니다.';
 
-/// Curves inspired by the coloured bands on Daejeon's first local currency card.
-class RibbonSurface extends StatelessWidget {
+class StreetSurface extends StatelessWidget {
   final Widget child;
   final bool intro;
-  const RibbonSurface({super.key, required this.child, this.intro = false});
+  const StreetSurface({super.key, required this.child, this.intro = false});
   @override
   Widget build(BuildContext context) => ClipRect(
-    child: CustomPaint(painter: _Ribbons(intro), child: child),
+    child: CustomPaint(painter: _Streets(intro), child: child),
   );
 }
 
-class _Ribbons extends CustomPainter {
+class _Streets extends CustomPainter {
   final bool intro;
-  const _Ribbons(this.intro);
+  const _Streets(this.intro);
   @override
   void paint(Canvas canvas, Size size) {
     final area = Offset.zero & size;
+    canvas.drawRect(area, Paint()..color = brandMist);
+    canvas.save();
+    canvas.translate(
+      size.width * (intro ? .5 : .7),
+      size.height * (intro ? .5 : .43),
+    );
+    canvas.rotate(-.34);
+    final streets = Paint()
+      ..color = const Color(0xbbffffff)
+      ..strokeWidth = intro ? 7 : 4;
+    final grid = intro ? 94.0 : 52.0;
+    final extent = size.longestSide * 1.5;
+    for (double i = -grid * (extent / grid).ceil(); i < extent; i += grid) {
+      canvas.drawLine(Offset(i, -extent), Offset(i, extent), streets);
+      canvas.drawLine(Offset(-extent, i), Offset(extent, i), streets);
+    }
+    final path = Path()
+      ..moveTo(-2 * grid, extent)
+      ..lineTo(-2 * grid, grid)
+      ..quadraticBezierTo(-2 * grid, 0, -grid, 0)
+      ..lineTo(grid, 0)
+      ..quadraticBezierTo(grid * 1.5, 0, grid * 1.5, -grid * .5)
+      ..lineTo(grid * 1.5, -extent);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = intro ? 10 : 6
+        ..color = const Color(0xffc0c8fc),
+    );
+    for (final pt in [
+      Offset(-2 * grid, grid * 2),
+      Offset(0, 0),
+      Offset(grid * 1.5, -grid * 2),
+    ]) {
+      canvas.drawCircle(pt, intro ? 11 : 7, Paint()..color = brandPrimary);
+      canvas.drawCircle(pt, intro ? 6 : 4, Paint()..color = brandLime);
+    }
+    canvas.restore();
     canvas.drawRect(
       area,
       Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xfffffcf4), Color(0xffe8f6f4)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(area),
+        ..shader =
+            (intro
+                    ? const RadialGradient(
+                        colors: [brandMist, brandMist, Color(0x00eff2ff)],
+                        stops: [0, .34, 1],
+                        radius: .92,
+                      )
+                    : const LinearGradient(
+                        colors: [brandMist, brandMist, Color(0x66eff2ff)],
+                        stops: [0, .36, .73],
+                      ))
+                .createShader(area),
     );
-    canvas.save();
-    canvas.scale(size.width, size.width);
-    final y = intro ? size.height / size.width * .86 : .11;
-    for (final (offset, color, weight) in const [
-      (0.0, Color(0xff9fdfd7), .075),
-      (.051, Color(0xffffd373), .027),
-      (.087, Color(0xffffa596), .024),
-      (.12, Color(0xff99cce1), .02),
-    ]) {
-      final path = Path()
-        ..moveTo(intro ? -.2 : .32, y + .21 + offset)
-        ..cubicTo(.34, y + .43 + offset, .49, y - .26 + offset, .82, y + offset)
-        ..cubicTo(
-          1.13,
-          y + .26 + offset,
-          1.15,
-          y - .3 + offset,
-          1.45,
-          y - .19 + offset,
-        );
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = weight
-          ..isAntiAlias = true,
-      );
-    }
-    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_Ribbons old) => old.intro != intro;
+  bool shouldRepaint(_Streets old) => old.intro != intro;
 }
 
 class ExplorerHeader extends StatelessWidget {
@@ -81,7 +101,7 @@ class ExplorerHeader extends StatelessWidget {
     required this.onInfo,
   });
   @override
-  Widget build(BuildContext context) => RibbonSurface(
+  Widget build(BuildContext context) => StreetSurface(
     child: SafeArea(
       bottom: false,
       child: Padding(
@@ -93,22 +113,22 @@ class ExplorerHeader extends StatelessWidget {
                 Image.asset(
                   'assets/logo.png',
                   height: 44,
-                  width: 40,
+                  width: 44,
                   excludeFromSemantics: true,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Semantics(
                     header: true,
-                    label: appName,
+                    label: '$appCategory $appName',
                     excludeSemantics: true,
                     child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '온통대전',
+                          appCategory,
                           style: TextStyle(
-                            color: brandTeal,
+                            color: brandPrimary,
                             fontWeight: FontWeight.w800,
                             fontSize: 12,
                             height: 1.3,
@@ -116,7 +136,7 @@ class ExplorerHeader extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '온통쓸지도',
+                          appName,
                           style: TextStyle(
                             color: brandInk,
                             fontWeight: FontWeight.w900,
@@ -161,7 +181,7 @@ class ExplorerHeader extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(17),
-                  border: Border.all(color: const Color(0xffc9dedc)),
+                  border: Border.all(color: const Color(0xffd4dbef)),
                 ),
                 child: Row(
                   children: [
@@ -177,7 +197,7 @@ class ExplorerHeader extends StatelessWidget {
                             children: [
                               Icon(
                                 Icons.search_rounded,
-                                color: brandTeal,
+                                color: brandPrimary,
                                 size: 22,
                               ),
                               SizedBox(width: 9),
@@ -204,8 +224,8 @@ class ExplorerHeader extends StatelessWidget {
                     TextButton(
                       onPressed: onLocate,
                       style: TextButton.styleFrom(
-                        foregroundColor: brandTeal,
-                        disabledForegroundColor: brandTeal,
+                        foregroundColor: brandPrimary,
+                        disabledForegroundColor: brandPrimary,
                         minimumSize: const Size(56, 48),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -221,7 +241,7 @@ class ExplorerHeader extends StatelessWidget {
                               dimension: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: brandTeal,
+                                color: brandPrimary,
                               ),
                             )
                           else

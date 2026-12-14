@@ -1,0 +1,46 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ontong_map/brand.dart';
+import 'package:ontong_map/components.dart';
+
+void main() {
+  testWidgets('사용 가능 안내에 가맹점 자료 기준일을 표시한다', (tester) async {
+    for (final date in ['2026.11.06', '2027.02.01']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: MerchantStatus(date: date)),
+        ),
+      );
+      expect(find.text('대전광역시 공개자료 · $date 기준'), findsOneWidget);
+      expect(find.text('온통대전 사용 가능 가맹점입니다.'), findsOneWidget);
+      expect(find.textContaining('캐시백'), findsNothing);
+    }
+  });
+  test('가맹점·위치·연락처 원문 21개에 각각 연결한다', () {
+    final all = [...primarySources, ...phoneSources];
+    expect(all.map((s) => s.id).toSet(), hasLength(21));
+    for (final s in all) {
+      expect(s.link.host, 'www.data.go.kr');
+      expect(s.link.scheme, 'https');
+    }
+    expect(phoneSources.first.link.path, '/data/15129441/standard.do');
+    expect(primarySources.first.link.path, '/data/15178402/fileData.do');
+  });
+  testWidgets('비공식 안내와 출처, 라이선스 화면에 접근할 수 있다', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: CatalogInfo()));
+    expect(find.text('온통쓸지도'), findsOneWidget);
+    expect(find.text('대전 지역화폐 가맹점 지도'), findsOneWidget);
+    expect(find.text(unofficial), findsOneWidget);
+    await tester.tap(find.text('공공데이터 출처와 이용 조건'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SourcePage), findsOneWidget);
+    expect(find.text(primarySources.first.label), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('오픈소스 라이선스'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(LicensePage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

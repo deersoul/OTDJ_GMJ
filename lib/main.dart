@@ -28,8 +28,8 @@ class OntongApp extends StatelessWidget {
     theme: ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: brandTeal,
-        primary: brandTeal,
+        seedColor: brandPrimary,
+        primary: brandPrimary,
         surface: brandPaper,
       ),
       scaffoldBackgroundColor: brandPaper,
@@ -485,7 +485,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                     Text(
                       store.industry,
                       style: const TextStyle(
-                        color: brandTeal,
+                        color: brandPrimary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -506,7 +506,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                           icon: Icon(
                             liked ? Icons.bookmark : Icons.bookmark_border,
                             semanticLabel: liked ? '즐겨찾기 해제' : '즐겨찾기 저장',
-                            color: brandTeal,
+                            color: brandPrimary,
                           ),
                           onPressed: writing
                               ? null
@@ -555,14 +555,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                     StoreContact(store),
                     const Divider(),
                     const SizedBox(height: 8),
-                    Text(
-                      '대전광역시 가맹점 자료 · ${catalog!.info!.date}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const Text(
-                      '결제와 캐시백 적용 여부는 방문 전 매장에 확인해 주세요.',
-                      style: TextStyle(color: brandMuted),
-                    ),
+                    MerchantStatus(date: catalog!.info!.date),
                     if (store.point == null)
                       const Padding(
                         padding: EdgeInsets.only(top: 10),
@@ -760,7 +753,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                               ? '반경 ${formatDistance(radius.toDouble())} ▾'
                               : '화면 영역 ▾',
                           style: const TextStyle(
-                            color: brandTeal,
+                            color: brandPrimary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -806,7 +799,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                               const Icon(
                                 Icons.storefront_rounded,
                                 size: 42,
-                                color: brandTeal,
+                                color: brandPrimary,
                               ),
                               const SizedBox(height: 12),
                               Text(

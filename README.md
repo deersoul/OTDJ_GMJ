@@ -1,23 +1,27 @@
 <img src="assets/logo.png" width="78" alt="온통쓸지도 로고">
 
-# 온통대전-온통쓸지도
+# 온통쓸지도
 
-대전광역시가 공개한 온통대전 가맹점을 네이버지도에서 찾는 비공식 앱입니다. 위치 권한 없이도 동네, 역, 가맹점명, 도로명으로 검색할 수 있습니다.
+**대전 지역화폐 가맹점 지도**
+
+개발자 사슴이 대전광역시 공공데이터로 만든 비공식 앱입니다. 대전광역시나 지역화폐 운영사를 대표하지 않습니다. 위치 권한 없이도 동네, 역, 가맹점명, 도로명으로 검색할 수 있습니다.
 
 ## Android 다운로드
 
-**[온통대전-온통쓸지도 v0.1.4 APK 다운로드 · 44.8 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.4/ontong-map-v0.1.4-arm64-v8a.apk)**
+**[온통쓸지도 v0.1.5 APK 다운로드 · 44.9 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.5/ontong-map-v0.1.5-arm64-v8a.apk)**
 
-[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.4) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
+Android 7.0 이상 ARM64 기기에서 사용할 수 있습니다. 휴대폰으로 APK를 내려받고 파일을 열어 설치하세요. 지도와 가맹점 검색에는 인터넷 연결이 필요합니다.
 
-Android 6.0 이상 ARM64 기기용 테스트 서명 빌드입니다. 휴대폰에서 위 링크를 눌러 APK를 내려받고 파일을 열어 설치하세요. 지도와 가맹점 검색에는 인터넷 연결이 필요합니다.
+**v0.1.4 이하 사용자 안내**  이번 버전부터 앱 서명 키가 바뀌어 기존 APK 위에 바로 설치할 수 없습니다. 앱을 삭제하면 즐겨찾기와 최근 검색어가 사라질 수 있으니 필요한 목록을 먼저 기록해 두세요. 기존 앱을 삭제한 다음 v0.1.5를 설치하면 됩니다.
+
+[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.5) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
 
 <details>
 <summary>설치 파일 확인</summary>
 
-- 파일명 `ontong-map-v0.1.4-arm64-v8a.apk`
+- 파일명 `ontong-map-v0.1.5-arm64-v8a.apk`
 - 패키지 `kr.ontongmap.ontong_map`
-- SHA-256 `5951a2097325d634dec67cb01bad9b43583c973c1e8de9bf18df496732b13f28`
+- SHA-256 `b0f5c49f0150cb12379db66c006ddfba088c36511953d2f12c928ee1366a52d1`
 
 </details>
 
@@ -30,9 +34,13 @@ Android 6.0 이상 ARM64 기기용 테스트 서명 빌드입니다. 휴대폰�
 3. 숫자 핀을 누르면 지도가 확대됩니다. 매장 핀이나 목록을 누르면 해당 위치와 상세 정보를 함께 볼 수 있습니다.
 4. v0.1.3부터 매장 상세 화면에 공개 전화번호가 있으면 ‘전화하기’를 눌러 전화 앱에서 번호를 확인한 후 직접 발신할 수 있습니다. 번호가 없으면 ‘네이버에서 업체 정보 보기’로 매장 상호와 주소를 검색합니다. 검색 결과에 같은 이름의 다른 지점이 있을 수 있으니 주소를 확인하세요.
 
-<img src="docs/images/location.png" width="245" alt="검색창 오른쪽의 내위치 버튼과 현재 위치를 중심으로 한 첫 화면"> <img src="docs/images/map.png" width="245" alt="시청역 주변 가맹점 지도와 거리순 목록"> <img src="docs/images/detail.png" width="245" alt="매장 위치와 공개 전화번호가 표시된 전화하기 버튼">
+<img src="market/screenshots/01-pin-names.png" width="245" alt="거리순 목록과 지도 위 상호"> <img src="market/screenshots/02-categories.png" width="245" alt="여러 업종 선택"> <img src="market/screenshots/04-search-area.png" width="245" alt="이 지역 재검색">
 
 ## 소스에서 실행하기
+
+앱 이름은 온통쓸지도이며 스토어 등록용 이름은 ‘온통쓸지도 - 대전 지역화폐 가맹점 지도’입니다. [스토어 소개문](market/store-listing-ko.txt)과 [마켓 이미지](market/)를 별도로 관리합니다. 운영 및 정보 수정 문의는 [개발자 사슴](mailto:deersoul6662@naver.com)에게 보내 주세요.
+
+현재 소스의 최소 지원 버전은 Android 7.0(API 24)이며, 대상 SDK와 컴파일 SDK는 모두 API 36입니다.
 
 Flutter 3.32.5 / Dart 3.8.1에서 개발했습니다. Android 빌드는 JDK 17, Android SDK 36, NDK 27.0.12077973을 사용합니다.
 
@@ -58,6 +66,12 @@ flutter test
 flutter run
 ```
 
+### Android 서명 및 디자인
+
+개발 중에는 `flutter run`을 사용합니다. 릴리스는 앱 전용 업로드 키를 사용합니다. 로컬 전용 `android/key.properties` 파일에서 `storeType`, `storeFile`, `keyAlias`, `storePassword`, `keyPassword`를 읽으며 키 파일 경로의 기준은 android 폴더입니다. 키와 설정, 비밀번호 사본은 공개 저장소와 마켓 등록 자료에 넣지 않습니다. 과거 디버그 서명 APK와 새 서명 APK는 서로 덮어 설치할 수 없습니다. 기존 앱을 삭제하면 기기 안의 즐겨찾기와 최근 검색어도 삭제될 수 있습니다.
+
+지도 핀과 가게 차양을 조합한 자체 아이콘은 `tool/render_brand_test.dart`에서 그립니다. 가로 홍보 이미지의 글꼴은 [네이버 나눔스퀘어 ExtraBold](https://hangeul.naver.com/font)입니다. 재생성하려면 시스템에 설치한 해당 글꼴의 경로를 `ONTONG_FONT`로 지정하고 `flutter test tool/render_brand_test.dart`를 실행합니다. 글꼴 파일은 앱에 포함하지 않습니다.
+
 ## 검색과 저장
 
 앱 실행 및 포그라운드 복귀 시 `POST /rest/v1/rpc/ontong_catalog`에 빈 객체를 보내 서버 기준일·버전·건수만 확인합니다. 가맹점 전체 DB를 APK에 넣지 않습니다. 예전 테스트 앱이 복사한 읽기 전용 DB는 최초 실행 시 제거합니다. 위치 확인만으로는 가맹점 목록을 요청하지 않습니다. 앱은 기기에 최근 검색어 6개, 즐겨찾기 ID, 권한을 요청한 적이 있는지만 저장합니다. 현재 위치 좌표는 파일에 저장하지 않습니다.
@@ -76,7 +90,9 @@ flutter run
 - [소상공인시장진흥공단 상가(상권)정보](https://www.data.go.kr/data/15083033/fileData.do)의 [대전 2025-06 공개 사본](https://huggingface.co/datasets/ginipick/market/tree/a6aed20732aa75f3d5cbf6ab43277c826e372473)을 건물 좌표 대조에 사용했습니다.
 - [대전교통공사 엘리베이터 위치정보](https://www.data.go.kr/data/15043922/fileData.do)의 대전역, 시청역, 현충원역 출입구를 장소 검색에 포함했습니다. 동네 검색은 해당 동의 상가 좌표 중앙값을 사용합니다.
 
-가맹점명·주소·업종 기준 중복 정리 후 87,355건이며 도로명·구·건물번호가 일치하는 73,269건에 건물 단위 좌표가 있습니다. 좌표가 없는 매장도 이름과 주소로 검색됩니다. 최신 결제 및 캐시백 적용 여부는 매장 확인이 필요합니다.
+가맹점명·주소·업종 기준 중복 정리 후 87,355건이며 도로명·구·건물번호가 일치하는 73,269건에 건물 단위 좌표가 있습니다. 좌표가 없는 매장도 이름과 주소로 검색됩니다. 매장 상세 화면의 사용 가능 안내는 대전시 가맹점 자료 기준입니다. 폐업과 이전이 늦게 반영될 수 있습니다.
+
+앱의 ‘앱과 데이터 → 공공데이터 출처와 이용 조건’에서 원본 링크와 자료별 이용 조건을 확인할 수 있습니다. 가맹점·건물·역 자료와 대전 5개 자치구가 제공한 파일 17개은 포털에 이용허락범위 제한 없음으로 표시됩니다. 전국주유소표준데이터는 포털 메타데이터에 개별 이용허락 유형이 표시되지 않아 [공공데이터포털 이용정책](https://www.data.go.kr/ugs/selectPortalPolicyView.do)과 각 기관의 원자료 조건을 확인해야 합니다. 이 조건은 상표나 배경지도의 사용 권한을 포함하지 않습니다.
 
 ### 매장 전화번호
 

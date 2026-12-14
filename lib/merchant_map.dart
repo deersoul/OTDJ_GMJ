@@ -281,7 +281,7 @@ class MerchantMapState extends State<MerchantMap> {
               color: cluster
                   ? Colors.white
                   : active
-                  ? brandTeal
+                  ? brandPrimary
                   : brandInk,
               haloColor: cluster ? Colors.transparent : Colors.white,
               requestWidth: cluster ? 0 : 140,
@@ -356,7 +356,7 @@ class MerchantMapState extends State<MerchantMap> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.map_outlined, color: brandTeal, size: 36),
+                  Icon(Icons.map_outlined, color: brandPrimary, size: 36),
                   SizedBox(height: 10),
                   Text(
                     '네이버지도 연결 대기',

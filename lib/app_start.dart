@@ -41,32 +41,48 @@ class _AppStartState extends State<AppStart> {
     return HomeBackScope(
       child: Scaffold(
         backgroundColor: brandPaper,
-        body: RibbonSurface(
+        body: StreetSurface(
           intro: true,
           child: SizedBox.expand(
             child: SafeArea(
               child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Image.asset(
-                      'assets/logo.png',
-                      width: 136,
-                      height: 136,
-                      excludeFromSemantics: true,
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      appName,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: brandInk,
-                        fontSize: 27,
-                        letterSpacing: -1.2,
-                        fontWeight: FontWeight.w800,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(
+                        'assets/logo.png',
+                        width: 108,
+                        height: 108,
+                        excludeFromSemantics: true,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 22),
+                      const Text(
+                        appName,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: brandInk,
+                          fontSize: 34,
+                          letterSpacing: -1.2,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        appDescription,
+                        style: TextStyle(
+                          color: brandPrimary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        '비공식 가맹점 안내 앱',
+                        style: TextStyle(color: brandMuted, fontSize: 13),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

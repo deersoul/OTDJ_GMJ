@@ -27,6 +27,31 @@ Future<void> openLink(BuildContext context, Uri uri) async {
   }
 }
 
+class MerchantStatus extends StatelessWidget {
+  final String date;
+  const MerchantStatus({super.key, required this.date});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        '대전광역시 공개자료 · $date 기준',
+        style: const TextStyle(color: brandMuted, fontSize: 13),
+      ),
+      const SizedBox(height: 4),
+      const Text(
+        '온통대전 사용 가능 가맹점입니다.',
+        style: TextStyle(
+          color: brandPrimary,
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    ],
+  );
+}
+
 class StoreContact extends StatelessWidget {
   final Entry store;
   final Future<void> Function(BuildContext, Uri) open;
@@ -82,7 +107,7 @@ class StoreRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, color) =
-        styles[entry.category] ?? (Icons.place_outlined, brandTeal);
+        styles[entry.category] ?? (Icons.place_outlined, brandPrimary);
     return ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
@@ -112,7 +137,7 @@ class StoreRow extends StatelessWidget {
           : Text(
               trailing!,
               style: const TextStyle(
-                color: brandTeal,
+                color: brandPrimary,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -269,81 +294,220 @@ class _LookupState extends State<Lookup> {
   }
 }
 
+const supportEmail = 'deersoul6662@naver.com';
+const operatorName = '개발자 사슴';
+const dataPolicyUrl = 'https://www.data.go.kr/ugs/selectPortalPolicyView.do';
+
+class PublicSource {
+  final String label, id;
+  final bool standard;
+  const PublicSource(this.label, this.id, {this.standard = false});
+  Uri get link => Uri.https(
+    'www.data.go.kr',
+    '/data/$id/${standard ? "standard" : "fileData"}.do',
+  );
+}
+
+const primarySources = [
+  PublicSource('대전광역시 · 온통대전 가맹점 정보', '15178402'),
+  PublicSource('소상공인시장진흥공단 · 상가(상권)정보', '15083033'),
+  PublicSource('대전교통공사 · 엘리베이터 위치정보', '15043922'),
+];
+const phoneSources = [
+  PublicSource('전국주유소표준데이터', '15129441', standard: true),
+  PublicSource('대덕구 · 의료기관정보', '3060378'),
+  PublicSource('대덕구 · 이용업소', '15113322'),
+  PublicSource('동구 · 약국 현황', '3081010'),
+  PublicSource('동구 · 제과점 현황', '15142545'),
+  PublicSource('동구 · 즉석판매제조가공업소 현황', '15067212'),
+  PublicSource('서구 · 의원현황', '15054199'),
+  PublicSource('서구 · 휴게음식점 현황', '15104537'),
+  PublicSource('서구 · 모범음식점 현황', '15104114'),
+  PublicSource('서구 · 미용업현황', '15006911'),
+  PublicSource('유성구 · 약국 현황', '15155034'),
+  PublicSource('유성구 · 공중위생업 현황', '15006814'),
+  PublicSource('유성구 · 이용업현황', '15113265'),
+  PublicSource('중구 · 병원 및 의원 정보', '3033799'),
+  PublicSource('중구 · 약국 정보', '3033806'),
+  PublicSource('중구 · 안경업소 현황', '15035706'),
+  PublicSource('중구 · 휴게음식점', '15139462'),
+  PublicSource('중구 · 제과점', '15139463'),
+];
+
+class SourcePage extends StatelessWidget {
+  const SourcePage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    Widget link(PublicSource source) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(source.label),
+      subtitle: Text(
+        source.standard ? '포털 이용정책 및 제공기관별 조건 확인' : '이용허락범위 제한 없음',
+      ),
+      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+      onTap: () => openLink(context, source.link),
+    );
+    return Scaffold(
+      appBar: AppBar(title: const Text('공공데이터 출처와 이용 조건')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          children: [
+            const Text('가맹점과 위치', style: _sectionTitle),
+            const Text(
+              '가맹점명·주소·업종으로 중복을 정리했습니다. 2025년 6월 대전 상가 자료의 구·도로명·건물번호로 위치를 대조했으며, 역 위치는 엘리베이터 출입구 기준입니다. 핀은 매장 입구와 다를 수 있습니다.',
+            ),
+            for (final source in primarySources) link(source),
+            const Divider(height: 32),
+            const Text('공개 연락처', style: _sectionTitle),
+            const Text(
+              '대전 자치구 자료와 전국주유소표준데이터를 별도로 갱신합니다. 상호와 건물 주소가 일치하는 공개 사업장 번호만 표시하며, 번호가 없거나 매칭이 불분명하면 네이버지도 검색을 제공합니다. 통화 전 매장명을 확인해 주세요.',
+            ),
+            for (final source in phoneSources) link(source),
+            const Divider(height: 32),
+            const Text('자료 이용 안내', style: _sectionTitle),
+            const Text(
+              '원자료의 이용 조건과 기준일은 공공데이터포털에서 확인할 수 있습니다. 공공자료의 이용허락은 제3자의 로고와 상표, 지도에 관한 권리를 포함하지 않습니다. 배경지도는 네이버 지도 SDK로 표시합니다.',
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('공공데이터포털 이용정책'),
+              trailing: const Icon(Icons.open_in_new_rounded),
+              onTap: () => openLink(context, Uri.parse(dataPolicyUrl)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const _sectionTitle = TextStyle(
+  fontWeight: FontWeight.w800,
+  fontSize: 18,
+  color: brandInk,
+  height: 1.8,
+);
+
 class CatalogInfo extends StatelessWidget {
   final CatalogInfoData? info;
   const CatalogInfo({super.key, this.info});
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('앱과 데이터')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Image.asset('assets/logo.png', height: 70),
-        const SizedBox(height: 12),
-        const Text(
-          '온통대전-온통쓸지도',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 22),
-        ),
-        const SizedBox(height: 6),
-        const Text('대전광역시 공공데이터를 활용한 민간 가맹점 지도', textAlign: TextAlign.center),
-        const SizedBox(height: 28),
-        const Text(
-          '가맹점 정보',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        Text(
-          info == null
-              ? '자료 기준일 확인 전'
-              : '${info!.date} 기준 가맹점 ${info!.total}곳 중 건물 위치가 확인된 ${info!.mapped}곳을 지도에 표시합니다.',
-        ),
-        const Text(
-          '대전시가 분기별로 공개하는 자료를 하루 두 번 확인합니다. 결제와 캐시백 적용 여부는 방문 전 매장에 확인해 주세요.',
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('대전광역시 · 온통대전 가맹점 정보'),
-          trailing: const Icon(Icons.open_in_new),
-          onTap: () => openLink(
-            context,
-            Uri.parse('https://www.data.go.kr/data/15178402/fileData.do'),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: brandMist,
+            ),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Image.asset(
+                      'assets/logo.png',
+                      height: 52,
+                      width: 52,
+                      excludeFromSemantics: true,
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            appName,
+                            style: TextStyle(
+                              fontSize: 22,
+                              color: brandInk,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          Text(
+                            appDescription,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: brandPrimary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  unofficial,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    height: 1.45,
+                    color: brandInk,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  '대전시 공개자료의 기준일을 매장별로 표시합니다. 폐업이나 이전 정보는 늦게 반영될 수 있습니다.',
+                  style: TextStyle(height: 1.45, color: brandMuted),
+                ),
+              ],
+            ),
           ),
-        ),
-        const Divider(),
-        const Text(
-          '지도 위치',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        const Text(
-          '소상공인시장진흥공단 상가(상권)정보 대전 자료(2025년 6월)의 도로명과 건물번호를 대조했습니다. 핀은 건물 단위 위치입니다. 역 출입구는 대전교통공사 엘리베이터 위치정보를 사용합니다.',
-        ),
-        for (final (title, url) in [
-          ('상가(상권)정보', 'https://www.data.go.kr/data/15083033/fileData.do'),
-          ('역 출입구 자료', 'https://www.data.go.kr/data/15043922/fileData.do'),
-        ])
+          const SizedBox(height: 16),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(title),
-            trailing: const Icon(Icons.open_in_new),
-            onTap: () => openLink(context, Uri.parse(url)),
+            leading: const Icon(Icons.dataset_outlined, color: brandPrimary),
+            title: const Text('공공데이터 출처와 이용 조건'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => const SourcePage())),
           ),
-        const Divider(),
-        const Text(
-          '매장 연락처',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        const Text(
-          '대전 자치구 공공자료와 전국주유소표준데이터에서 상호와 주소를 대조했습니다. 번호가 바뀌었을 수 있으니 통화 시 매장명을 확인해 주세요. 번호가 없을 때는 버튼을 누르면 매장 주소와 상호로 네이버지도를 검색합니다.',
-        ),
-        const Divider(),
-        const Text(
-          '내 위치와 저장 정보',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        const Text(
-          '앱을 열면 권한을 허용한 경우에만 현재 위치를 확인해 지도를 이동합니다. 위치 정보는 기기에 저장하지 않습니다. 검색할 때 검색어, 지도 범위, 선택 업종 또는 즐겨찾기 식별자를 검색 서버에 보냅니다. 거리는 기기에서 계산합니다. 같은 검색의 결과는 최대 10분 동안 메모리에서 재사용하며 가맹점 목록은 파일로 저장하지 않습니다. 지도 표시에는 네이버지도 SDK와 네트워크 연결을 사용하며, 내 위치로 이동하면 해당 지역의 지도를 요청합니다. 즐겨찾기와 최근 검색어는 기기에 저장합니다. 가맹점을 누르면 앱 안에서 지도와 매장 정보를 확인할 수 있습니다.',
-        ),
-      ],
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.code_rounded, color: brandPrimary),
+            title: const Text('오픈소스 라이선스'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showLicensePage(
+              context: context,
+              applicationName: appName,
+              applicationIcon: Image.asset('assets/logo.png', width: 52),
+              applicationLegalese: '$appDescription · $operatorName',
+            ),
+          ),
+          const Divider(),
+          const Text('가맹점 정보', style: _sectionTitle),
+          Text(
+            info == null
+                ? '자료 기준일 확인 전'
+                : '${info!.date} 기준 가맹점 ${info!.total}곳 중 건물 위치가 확인된 ${info!.mapped}곳을 지도에 표시합니다.',
+          ),
+          const Text(
+            '대전시 가맹점 원본의 갱신 여부를 하루 두 번 확인합니다. 연락처는 별도 자료로 실제와 다를 수 있습니다.',
+          ),
+          const SizedBox(height: 14),
+          const Text('내 위치와 저장 정보', style: _sectionTitle),
+          const Text(
+            '허용한 경우 앱을 열거나 내위치를 누르면 위치를 확인합니다. 권한 없이도 검색할 수 있습니다. 네이버지도는 표시할 지역을 요청하며, 검색 서버에는 검색어·지도 범위·업종 또는 매장 식별자가 전송됩니다. 매장 검색 결과는 최대 10분간 메모리에서 재사용합니다. 최근 검색어 6개와 즐겨찾기, 권한 요청 여부는 기기에 저장합니다.',
+          ),
+          const Divider(height: 32),
+          const Text('운영 및 문의', style: _sectionTitle),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(operatorName),
+            subtitle: const Text(supportEmail),
+            trailing: const Icon(Icons.mail_outline_rounded),
+            onTap: () =>
+                openLink(context, Uri(scheme: 'mailto', path: supportEmail)),
+          ),
+        ],
+      ),
     ),
   );
 }
