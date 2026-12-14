@@ -8,24 +8,24 @@
 
 ## Android 다운로드
 
-**[온통쓸지도 v0.1.7 APK 다운로드 · 44.9 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.7/ontong-map-v0.1.7-arm64-v8a.apk)**
+**[온통쓸지도 v0.1.8 통합 APK 다운로드 · 122.9 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.8/ontong-map-v0.1.8-universal.apk)**
 
-Android 7.0 이상 ARM64 기기에서 사용할 수 있습니다. 휴대폰으로 APK를 내려받고 파일을 열어 설치하세요. 지도와 가맹점 검색에는 인터넷 연결이 필요합니다.
+Android 7.0 이상에서 사용할 수 있는 통합 APK입니다. ARM 32비트(`armeabi-v7a`), ARM 64비트(`arm64-v8a`), x86 64비트(`x86_64`)를 한 파일에 담았습니다. 기기별로 다른 파일을 고를 필요가 없습니다. 지도와 가맹점 검색에는 인터넷 연결이 필요합니다.
 
 주유소·음식점·병의원 등 대전 지역 인허가 자료 22종을 매일 대조합니다. 폐업이 확인된 가맹점은 지도 핀과 숫자 집계, 검색 결과, 즐겨찾기 목록에서 제외합니다. 앱과 데이터 화면에서 최근 대조일을 확인할 수 있습니다.
 
-**v0.1.5·v0.1.6 사용자**는 기존 앱을 삭제하지 않고 바로 업데이트할 수 있습니다.
+**v0.1.5~v0.1.7 사용자**는 기존 앱을 삭제하지 않고 이 APK를 열어 업데이트하세요.
 
 **v0.1.4 이하 사용자**는 앱 서명 키가 달라 기존 앱을 삭제한 후 설치해야 합니다. 삭제하면 즐겨찾기와 최근 검색어가 사라질 수 있으니 필요한 목록을 먼저 기록해 두세요.
 
-[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.7) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
+[릴리스 정보](https://github.com/deersoul/OTDJ_GMJ/releases/tag/v0.1.8) · [전체 버전](https://github.com/deersoul/OTDJ_GMJ/releases)
 
 <details>
 <summary>설치 파일 확인</summary>
 
-- 파일명 `ontong-map-v0.1.7-arm64-v8a.apk`
+- 파일명 `ontong-map-v0.1.8-universal.apk`
 - 패키지 `kr.ontongmap.ontong_map`
-- SHA-256 `b11a0bcd11b165f724442ee6b3e64ec00206542268e75b0c7bcde7cd888a15da`
+- SHA-256 `73c81f7de6a536511a1d3b2b87af08917c38720a62c3adbde35a6631175aa7db`
 
 </details>
 
@@ -73,6 +73,12 @@ flutter run
 ### Android 서명 및 디자인
 
 개발 중에는 `flutter run`을 사용합니다. 릴리스는 앱 전용 업로드 키를 사용합니다. 로컬 전용 `android/key.properties` 파일에서 `storeType`, `storeFile`, `keyAlias`, `storePassword`, `keyPassword`를 읽으며 키 파일 경로의 기준은 android 폴더입니다. 키와 설정, 비밀번호 사본은 공개 저장소와 마켓 등록 자료에 넣지 않습니다. 과거 디버그 서명 APK와 새 서명 APK는 서로 덮어 설치할 수 없습니다. 기존 앱을 삭제하면 기기 안의 즐겨찾기와 최근 검색어도 삭제될 수 있습니다.
+
+배포용 통합 APK는 서명 설정을 마친 뒤 다음 명령으로 만듭니다. 출력 파일은 `build/app/outputs/flutter-apk/app-release.apk`입니다.
+
+```sh
+flutter build apk --release --target-platform android-arm,android-arm64,android-x64
+```
 
 지도 핀과 가게 차양을 조합한 자체 아이콘은 `tool/render_brand_test.dart`에서 그립니다. 가로 홍보 이미지의 글꼴은 [네이버 나눔스퀘어 ExtraBold](https://hangeul.naver.com/font)입니다. 재생성하려면 시스템에 설치한 해당 글꼴의 경로를 `ONTONG_FONT`로 지정하고 `flutter test tool/render_brand_test.dart`를 실행합니다. 글꼴 파일은 앱에 포함하지 않습니다.
 
