@@ -11,6 +11,7 @@ import 'brand.dart';
 import 'catalog.dart';
 import 'category_filter.dart';
 import 'components.dart';
+import 'good_price_data.dart';
 import 'consent.dart';
 import 'merchant_map.dart';
 import 'location_access.dart';
@@ -99,6 +100,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
   Set<String> saved = {};
   List<String> recent = [];
   List<Hit> hits = [];
+  bool alphabetical = false, goodPriceOnly = false;
   Set<String> groups = {};
   LatLng center = station;
   LatLng? gps;
@@ -197,6 +199,9 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
   Future<AreaResult> _page(int token, {int offset = 0}) {
     final box = bounds;
     final categories = Set.of(groups);
+    if (goodPriceOnly) {
+      return catalog!.goodPriceArea(center, radius, categories, bounds: box);
+    }
     return box == null
         ? catalog!.nearby(
             center,
@@ -229,7 +234,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
       final area = await _page(token);
       if (mounted && token == revision) {
         setState(() {
-          hits = area.items;
+          hits = orderedHits(area.items, alphabetical: alphabetical);
           areaResult = area;
           busy = false;
         });
@@ -261,7 +266,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
       final combined = current.append(next);
       setState(() {
         areaResult = combined;
-        hits = combined.items;
+        hits = orderedHits(combined.items, alphabetical: alphabetical);
       });
     } catch (_) {
       if (mounted && token == revision) {
@@ -302,6 +307,18 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
       _refresh();
     } else {
       map.searchArea();
+    }
+  }
+
+  void _toggleGoodPrice(bool value) {
+    setState(() {
+      goodPriceOnly = value;
+      selected = null;
+    });
+    if (searched || layout == _Layout.list) {
+      _refresh();
+    } else {
+      mapKey.currentState?.searchArea() ?? _refresh();
     }
   }
 
@@ -444,6 +461,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
 
   Future<void> _detail(Entry e, {bool external = false}) async {
     if (external && e.point != null) {
+      if (!e.goodPrice) goodPriceOnly = false;
       if (layout == _Layout.list) layout = _Layout.split;
       _move(e.point!, e.name, store: e);
     } else {
@@ -508,6 +526,21 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (store.goodPrice)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 6),
+                        child: Wrap(
+                          spacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            GoodPriceBadge(),
+                            Text(
+                              '행정안전부 $goodPriceDate 기준',
+                              style: TextStyle(color: brandMuted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
                     Text(
                       store.industry,
                       style: const TextStyle(
@@ -793,6 +826,21 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                   ],
                 ),
               ),
+              if (catalog != null)
+                NearbyControls(
+                  alphabetical: alphabetical,
+                  goodPriceOnly: goodPriceOnly,
+                  onSort: (value) => setState(() {
+                    alphabetical = value;
+                    hits = orderedHits(hits, alphabetical: value);
+                  }),
+                  onFilter: _toggleGoodPrice,
+                ),
+              if (areaResult?.hasMore == true && alphabetical)
+                Text(
+                  '불러온 ${hits.length}곳 기준 · 더 보기 시 다시 정렬합니다.',
+                  style: const TextStyle(color: brandMuted, fontSize: 12),
+                ),
               Expanded(
                 flex: 4,
                 child: busy
@@ -853,13 +901,19 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                     : hits.isEmpty
                     ? Center(
                         child: Text(
-                          '주변에 표시할 가맹점이 없습니다.\n반경이나 업종을 바꿔 보세요.',
+                          goodPriceOnly
+                              ? '이 범위에 확인된 착한가격업소가 없습니다.\n반경이나 업종을 바꿔 보세요.'
+                              : '주변에 표시할 가맹점이 없습니다.\n반경이나 업종을 바꿔 보세요.',
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: brandMuted),
                         ),
                       )
                     : ListView.separated(
-                        key: ValueKey(revision),
+                        key: ValueKey((
+                          revision,
+                          alphabetical,
+                          alphabetical ? hits.length : 0,
+                        )),
                         padding: EdgeInsets.zero,
                         itemCount:
                             hits.length + (areaResult?.hasMore == true ? 1 : 0),

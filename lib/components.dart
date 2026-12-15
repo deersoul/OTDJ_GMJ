@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'brand.dart';
 import 'catalog.dart';
+import 'good_price_data.dart';
 
 const styles = <String, (IconData, Color)>{
   '음식점': (Icons.restaurant_rounded, Color(0xffad4d30)),
@@ -99,6 +100,106 @@ class StoreContact extends StatelessWidget {
   }
 }
 
+class NearbyControls extends StatelessWidget {
+  final bool alphabetical, goodPriceOnly;
+  final ValueChanged<bool> onSort, onFilter;
+  const NearbyControls({
+    super.key,
+    required this.alphabetical,
+    required this.goodPriceOnly,
+    required this.onSort,
+    required this.onFilter,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget order(String label, bool value) => Semantics(
+      selected: value == alphabetical,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          minimumSize: const Size(48, 40),
+          foregroundColor: alphabetical == value ? brandPrimary : brandMuted,
+          textStyle: TextStyle(
+            fontSize: 13,
+            fontWeight: alphabetical == value
+                ? FontWeight.w800
+                : FontWeight.w500,
+          ),
+        ),
+        onPressed: () => onSort(value),
+        child: Text(label),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              order('거리순', false),
+              const SizedBox(height: 13, child: VerticalDivider(width: 1)),
+              order('가나다순', true),
+            ],
+          ),
+          FilterChip(
+            selected: goodPriceOnly,
+            onSelected: onFilter,
+            avatar: goodPriceOnly
+                ? null
+                : const Icon(Icons.sell_outlined, size: 16),
+            selectedColor: const Color(0xffe0f6ec),
+            checkmarkColor: const Color(0xff076442),
+            label: const Text(
+              '착한가격업소만',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Color(0xff076442),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class GoodPriceBadge extends StatelessWidget {
+  const GoodPriceBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      color: Color(0xffe0f6ec),
+      borderRadius: BorderRadius.all(Radius.circular(7)),
+    ),
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.sell_outlined, size: 14, color: Color(0xff076442)),
+          SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              '착한가격업소',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: Color(0xff076442),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class StoreRow extends StatelessWidget {
   final Entry entry;
   final String? trailing;
@@ -135,15 +236,26 @@ class StoreRow extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontWeight: FontWeight.w700, color: brandInk),
       ),
-      subtitle: Text(
-        entry.address.isEmpty
-            ? entry.category
-            : showCategory
-            ? '${entry.category} · ${entry.address}'
-            : entry.address,
-        maxLines: addressLines,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12, color: brandMuted),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (entry.goodPrice)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 3),
+              child: GoodPriceBadge(),
+            ),
+          Text(
+            entry.address.isEmpty
+                ? entry.category
+                : showCategory
+                ? '${entry.category} · ${entry.address}'
+                : entry.address,
+            maxLines: addressLines,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: brandMuted),
+          ),
+        ],
       ),
       trailing: trailing == null
           ? const Icon(Icons.chevron_right, size: 18)
@@ -495,6 +607,12 @@ class SourcePage extends StatelessWidget {
               '가맹점명·주소·업종으로 중복을 정리했습니다. 2025년 6월 대전 상가 자료의 구·도로명·건물번호로 위치를 대조했으며, 역 위치는 엘리베이터 출입구 기준입니다. 핀은 매장 입구와 다를 수 있습니다.',
             ),
             for (final source in primarySources) link(source),
+            const Divider(height: 32),
+            const Text('착한가격업소', style: _sectionTitle),
+            const Text(
+              '행정안전부 $goodPriceDate 기준 자료와 상호·구·도로명·건물번호가 일치하는 가맹점에 표시합니다. 지정 자료는 앱 업데이트로 갱신하며, 표기가 다르거나 중복 후보가 있으면 빠질 수 있습니다. 현재 지정 여부와 실제 가격은 매장에 확인해 주세요.',
+            ),
+            link(const PublicSource('행정안전부 · 착한가격업소 현황', '3045247')),
             const Divider(height: 32),
             const Text('폐업 정보', style: _sectionTitle),
             const Text(

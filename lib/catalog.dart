@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'good_price_data.dart';
 
 const station = LatLng(36.351256, 127.3862931);
 
 const distance = Distance(roundResult: false);
 
 class Entry {
+  bool get goodPrice => id != null && goodPriceCells.containsKey(id);
   final String name, address, category, industry;
   final String? id;
   final String? phone;
@@ -126,6 +128,17 @@ class Hit {
   final double meters;
   final int weight;
   const Hit(this.entry, this.meters, {this.weight = 1});
+}
+
+// Never reorder the server's pages or the list used to draw map pins.
+List<Hit> orderedHits(List<Hit> items, {required bool alphabetical}) {
+  return [...items]..sort((a, b) {
+    if (!alphabetical) {
+      final order = a.meters.compareTo(b.meters);
+      if (order != 0) return order;
+    }
+    return compareMerchantNames(a.entry, b.entry);
+  });
 }
 
 class AreaResult {
@@ -331,6 +344,63 @@ class Catalog {
       data['count'] as int,
       data['version'] as String,
     );
+  }
+
+  /// Query only public merchant IDs in cells overlapping the requested area.
+  /// Use the same visible-merchant endpoint as bookmarks to exclude closures.
+  Future<AreaResult> goodPriceArea(
+    LatLng center,
+    int radius,
+    Set<String> groups, {
+    List<double>? bounds,
+  }) async {
+    final dy = radius / 110000;
+    final dx = dy / math.max(.01, math.cos(center.latitude * math.pi / 180));
+    final box =
+        bounds ??
+        [
+          center.latitude - dy,
+          center.latitude + dy,
+          center.longitude - dx,
+          center.longitude + dx,
+        ];
+    final ids = goodPriceCells.keys.where((id) {
+      final cell = goodPriceCells[id];
+      return cell != null &&
+          cell.$1 >= (box[0] * 100).floor() &&
+          cell.$1 <= (box[1] * 100).floor() &&
+          cell.$2 >= (box[2] * 100).floor() &&
+          cell.$2 <= (box[3] * 100).floor();
+    }).toList();
+    if (ids.isEmpty && info == null) await checkVersion();
+    final hits = <Hit>[];
+    String? version;
+    for (var i = 0; i < ids.length; i += 200) {
+      final page = await _read({'ids': ids.skip(i).take(200).toList()});
+      version ??= page['version'] as String;
+      if (version != page['version']) {
+        throw const HttpException('Catalog changed during search');
+      }
+      for (final row in page['items'] as List) {
+        final entry = Entry.fromRow(row);
+        final point = entry.point;
+        if (point == null ||
+            !entry.goodPrice ||
+            groups.isNotEmpty && !groups.contains(entry.category)) {
+          continue;
+        }
+        final meters = distance(center, point);
+        if (bounds == null
+            ? meters <= radius
+            : point.latitude >= box[0] &&
+                  point.latitude <= box[1] &&
+                  point.longitude >= box[2] &&
+                  point.longitude <= box[3]) {
+          hits.add(Hit(entry, meters));
+        }
+      }
+    }
+    return AreaResult(hits, hits, hits.length, version ?? info!.version);
   }
 
   Future<AreaResult> nearby(
