@@ -105,7 +105,15 @@ Map<SearchMatch, List<Entry>> groupSearchResults(
       addresses.add(e);
     }
   }
-  // Keep the server's place-first order within each relevance tier.
+  // Keep places ahead of merchants within each tier, then sort by name.
+  int compareResults(Entry a, Entry b) {
+    if ((a.id == null) != (b.id == null)) return a.id == null ? -1 : 1;
+    return compareMerchantNames(a, b);
+  }
+
+  for (final group in [exact, prefix, partial, addresses]) {
+    group.sort(compareResults);
+  }
   final names = [...exact, ...prefix, ...partial];
   return {
     if (names.isNotEmpty) SearchMatch.name: names,

@@ -29,6 +29,36 @@ void main() {
     );
   });
 
+  test('검색 일치도별로 상호를 가나다순으로 정렬하고 같은 상호는 주소로 구분한다', () {
+    const rows = [
+      Entry('태산약국', '둔산동', null, id: '1'),
+      Entry('태산', '중구', station, id: '2'),
+      Entry('장태산', '장안동', station, id: '3'),
+      Entry('한빛약국', '태산빌딩', station, id: '4'),
+      Entry('태산각', '유성구', null, id: '5'),
+      Entry('태산', '동구', station, id: '6'),
+      Entry('(주)가나태산', '중구', station, id: '7'),
+      Entry('가람카페', '태산빌딩', station, id: '8'),
+      Entry('태산', '장소', station),
+    ];
+    for (final input in [rows, rows.reversed.toList()]) {
+      final results = groupSearchResults('태산', input);
+      expect(results[SearchMatch.name]!.map((e) => e.id), [
+        null,
+        '6',
+        '2',
+        '5',
+        '1',
+        '7',
+        '3',
+      ]);
+      expect(results[SearchMatch.address]!.map((e) => e.name), [
+        '가람카페',
+        '한빛약국',
+      ]);
+    }
+  });
+
   testWidgets('태산 검색에서 상호와 빌딩을 구분하고 탭 전환은 다시 조회하지 않는다', (t) async {
     t.view.physicalSize = const Size(320, 550);
     t.view.devicePixelRatio = 1;
@@ -40,11 +70,12 @@ void main() {
       return {
         'date': '2026-11-06',
         'version': 'v1',
-        'total': 4,
-        'mapped': 4,
+        'total': 5,
+        'mapped': 5,
         'items': [
           {'id': '1', 'name': '애플약국', 'address': '둔산동 태산빌딩'},
           {'id': '2', 'name': '장태산', 'address': '장안동'},
+          {'id': '5', 'name': '태산약국', 'address': '둔산동'},
           {'id': '3', 'name': '태산각', 'address': '송촌동'},
           {'id': '4', 'name': '태산', 'address': '유성구'},
         ],
@@ -54,11 +85,11 @@ void main() {
     await t.enterText(find.byType(TextField), '태산');
     await t.pump(const Duration(milliseconds: 351));
     await t.pumpAndSettle();
-    expect(find.text('상호·장소 3'), findsOneWidget);
-    expect(find.byType(StoreRow), findsNWidgets(3));
+    expect(find.text('상호·장소 4'), findsOneWidget);
+    expect(find.byType(StoreRow), findsNWidgets(4));
     expect(
       t.widgetList<StoreRow>(find.byType(StoreRow)).map((r) => r.entry.name),
-      ['태산', '태산각', '장태산'],
+      ['태산', '태산각', '태산약국', '장태산'],
     );
     expect(find.text('애플약국'), findsNothing);
     await t.tap(find.text('주소·건물 1'));
