@@ -328,6 +328,18 @@ class MerchantMapState extends State<MerchantMap> {
     }
   }
 
+  Future<LatLng?> visibleCenter() async {
+    final map = controller;
+    if (map == null) return null;
+    try {
+      final camera = await map.getCameraPosition();
+      if (!mounted || controller != map) return null;
+      return LatLng(camera.target.latitude, camera.target.longitude);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> searchArea() async {
     final ticket = ++_areaTicket;
     final map = controller;

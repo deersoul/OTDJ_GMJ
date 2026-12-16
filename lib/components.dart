@@ -499,12 +499,14 @@ class Lookup extends StatefulWidget {
   final List<String> recent;
   final void Function(String) remember;
   final Payment payment;
+  final List<Entry> regions;
   const Lookup(
     this.catalog,
     this.recent,
     this.remember, {
     super.key,
     this.payment = Payment.local,
+    this.regions = const [],
   });
   @override
   State<Lookup> createState() => _LookupState();
@@ -644,6 +646,29 @@ class _LookupState extends State<Lookup> {
                 ? ListView(
                     padding: const EdgeInsets.all(18),
                     children: [
+                      if (widget.regions.isNotEmpty) ...[
+                        const Text(
+                          '자주 찾는 지역',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final area in widget.regions)
+                              ActionChip(
+                                avatar: const Icon(
+                                  Icons.place_outlined,
+                                  color: brandPrimary,
+                                  size: 18,
+                                ),
+                                label: Text(area.name),
+                                onPressed: () => Navigator.pop(context, area),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                      ],
                       Text(
                         widget.recent.isEmpty ? '장소 바로 찾기' : '최근 검색',
                         style: const TextStyle(fontWeight: FontWeight.bold),
@@ -835,7 +860,13 @@ const _sectionTitle = TextStyle(
 class CatalogInfo extends StatelessWidget {
   final CatalogInfoData? info;
   final VoidCallback? manageConsent;
-  const CatalogInfo({super.key, this.info, this.manageConsent});
+  final void Function(BuildContext)? configureFilters;
+  const CatalogInfo({
+    super.key,
+    this.info,
+    this.manageConsent,
+    this.configureFilters,
+  });
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('앱과 데이터')),
@@ -914,6 +945,15 @@ class CatalogInfo extends StatelessWidget {
             trailing: const Icon(Icons.open_in_new_rounded),
             onTap: () => openLink(context, Uri.parse(privacyPolicyUrl)),
           ),
+          if (configureFilters != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.filter_alt_outlined, color: brandPrimary),
+              title: const Text('검색 조건 기억'),
+              subtitle: const Text('업종 · 결제수단 · 반경 · 정렬 · 착한가격업소'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => configureFilters!(context),
+            ),
           if (manageConsent != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -978,7 +1018,7 @@ class CatalogInfo extends StatelessWidget {
           const SizedBox(height: 14),
           const Text('내 위치와 저장 정보', style: _sectionTitle),
           const Text(
-            '허용한 경우 앱을 열거나 내위치를 누르면 위치를 확인합니다. 권한 없이도 검색할 수 있습니다. 네이버지도는 표시할 지역을 요청하며, 검색 서버에는 검색어·지도 범위·업종·결제수단 필터 또는 매장 식별자가 전송됩니다. 매장 검색 결과는 최대 10분간 메모리에서 재사용합니다. 최근 검색어 6개와 즐겨찾기, 권한 요청 여부는 기기에 저장합니다.',
+            '허용한 경우 앱을 열거나 내위치를 누르면 위치를 확인합니다. 권한 없이도 검색할 수 있습니다. 네이버지도는 표시할 지역을 요청하며, 검색 서버에는 검색어·지도 범위·업종·결제수단 필터 또는 매장 식별자가 전송됩니다. 매장 검색 결과는 최대 10분간 메모리에서 재사용합니다. 최근 검색어 6개와 즐겨찾기, 권한 요청 여부는 기기에 저장합니다. 직접 저장한 지역 이름과 대략적인 지도 중심, 기억하도록 설정한 검색 조건도 이 기기에 저장합니다.',
           ),
           const Divider(height: 32),
           const Text('운영 및 문의', style: _sectionTitle),

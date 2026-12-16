@@ -14,6 +14,9 @@ import 'components.dart';
 import 'consent.dart';
 import 'merchant_map.dart';
 import 'location_access.dart';
+import 'store_actions.dart';
+import 'saved_places.dart';
+import 'local_choices.dart';
 
 void main() => runApp(const OntongApp());
 
@@ -98,6 +101,42 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
   final prefs = SharedPreferencesAsync();
   Set<String> saved = {};
   List<String> recent = [];
+  List<SavedRegion> regions = [];
+  Set<Condition> remembered = {};
+  Filters get _filters => Filters(
+    groups: groups,
+    payment: payment,
+    radius: radius,
+    alphabetical: alphabetical,
+    good: goodPriceOnly,
+  );
+  Future<void> _pendingWrite = Future.value();
+  Future<void> _writeFilters(Set<Condition> enabled) {
+    final value = _filters.encode(enabled);
+    final write = _pendingWrite.then(
+      (_) => enabled.isEmpty
+          ? prefs.remove(filtersKey)
+          : prefs.setString(filtersKey, value),
+    );
+    _pendingWrite = write.catchError((Object _) {});
+    return write;
+  }
+
+  void _rememberChange(Condition field) {
+    if (!remembered.contains(field)) return;
+    unawaited(
+      _writeFilters(remembered).catchError((Object _) {
+        _message('검색 조건을 저장하지 못했어요.');
+      }),
+    );
+  }
+
+  Future<void> _configure(BuildContext ctx) =>
+      showRememberOptions(ctx, _filters, remembered, (enabled) async {
+        await _writeFilters(enabled);
+        if (mounted) setState(() => remembered = enabled);
+      });
+
   List<Hit> hits = [];
   Payment payment = Payment.local;
   bool alphabetical = false, goodPriceOnly = false;
@@ -175,6 +214,13 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
       final db = await Catalog.open();
       final fav = await prefs.getStringList('favorites') ?? [],
           history = await prefs.getStringList('recent') ?? [];
+      final localRegions = SavedRegion.read(
+        await prefs.getStringList(regionKey),
+      );
+      final (selection, enabled) = Filters.read(
+        await prefs.getString(filtersKey),
+        styles.keys,
+      );
       if (!mounted) {
         db.close();
         return;
@@ -184,6 +230,13 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
         catalog = db;
         saved = fav.toSet();
         recent = history;
+        regions = localRegions;
+        remembered = enabled;
+        payment = selection.payment;
+        goodPriceOnly = selection.good;
+        radius = selection.radius;
+        alphabetical = selection.alphabetical;
+        groups = selection.groups;
       });
       await _checkVersion();
     } catch (_) {
@@ -310,6 +363,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
       selected = null;
       revision++;
     });
+    _rememberChange(Condition.categories);
     final map = mapKey.currentState;
     if (map == null) {
       _refresh();
@@ -319,10 +373,12 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
   }
 
   void _toggleGoodPrice(bool value) {
+    final changed = goodPriceOnly != value;
     setState(() {
       goodPriceOnly = value;
       selected = null;
     });
+    if (changed) _rememberChange(Condition.good);
     if (searched || layout == _Layout.list) {
       _refresh();
     } else {
@@ -458,12 +514,21 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     final e = await Navigator.push<Entry>(
       context,
       MaterialPageRoute(
-        builder: (_) => Lookup(catalog!, recent, _remember, payment: payment),
+        builder: (_) => Lookup(
+          catalog!,
+          recent,
+          _remember,
+          payment: payment,
+          regions: [for (final r in regions) r.place],
+        ),
       ),
     );
     if (!mounted || e == null) return;
     if (e.id == null) {
-      if (e.point != null) _move(e.point!, e.name);
+      if (e.point != null) {
+        if (layout == _Layout.list) layout = _Layout.split;
+        _move(e.point!, e.name);
+      }
     } else {
       await _detail(e, external: true);
     }
@@ -487,7 +552,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
       isScrollControlled: true,
       barrierColor: Colors.black12,
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .47,
+        maxHeight: MediaQuery.sizeOf(context).height * .58,
       ),
       showDragHandle: true,
       useSafeArea: true,
@@ -640,6 +705,8 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                         },
                       ),
                     ),
+                    StoreActions(store, catalog!.info!),
+                    const SizedBox(height: 6),
                     StoreContact(store),
                     if (store.phone != null && store.phoneDate != null)
                       Text(
@@ -701,34 +768,36 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
   }
 
   Future<void> _favorites() async {
-    if (catalog == null) return;
-    final List<Entry> list;
-    try {
-      list = await catalog!.saved(saved);
-    } catch (_) {
-      _message('즐겨찾기를 불러오지 못했습니다. 연결을 확인해 주세요.');
-      return;
-    }
+    final db = catalog;
+    if (db == null) return;
+    final point = await mapKey.currentState?.visibleCenter();
     if (!mounted) return;
-    final e = await Navigator.push<Entry>(
+    final entry = await Navigator.push<Entry>(
       context,
       MaterialPageRoute(
-        builder: (ctx) => Scaffold(
-          appBar: AppBar(title: Text('즐겨찾기 ${list.length}곳')),
-          body: list.isEmpty
-              ? const Center(child: Text('매장 상세의 북마크를 눌러 저장해 보세요.'))
-              : ListView.builder(
-                  itemCount: list.length,
-                  itemBuilder: (_, i) => StoreRow(
-                    list[i],
-                    onTap: () => Navigator.pop(ctx, list[i]),
-                  ),
-                ),
+        builder: (_) => SavedPlaces(
+          center: point,
+          regions: regions,
+          save: (next) async {
+            if (next.isEmpty) {
+              await prefs.remove(regionKey);
+            } else {
+              await prefs.setStringList(regionKey, [
+                for (final item in next) item.encode(),
+              ]);
+            }
+            if (mounted) setState(() => regions = next);
+          },
+          loadStores: () => db.saved(saved),
         ),
       ),
     );
-    if (mounted && e != null) {
-      await _detail(e, external: true);
+    if (!mounted || entry == null) return;
+    if (entry.id == null) {
+      if (layout == _Layout.list) layout = _Layout.split;
+      _move(entry.point!, entry.name);
+    } else {
+      await _detail(entry, external: true);
     }
   }
 
@@ -755,6 +824,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                   MaterialPageRoute(
                     builder: (_) => CatalogInfo(
                       info: catalog?.info,
+                      configureFilters: catalog == null ? null : _configure,
                       manageConsent: widget.manageConsent,
                     ),
                   ),
@@ -766,6 +836,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                     ? null
                     : (next) {
                         payment = next;
+                        _rememberChange(Condition.payment);
                         _toggleGoodPrice(goodPriceOnly);
                       },
               ),
@@ -849,10 +920,11 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                                 focusRevision++;
                                 bounds = null;
                               });
+                              _rememberChange(Condition.radius);
                               _refresh();
                             },
                       itemBuilder: (_) => [
-                        for (final m in [300, 500, 1000, 3000])
+                        for (final m in radii)
                           PopupMenuItem(
                             value: m,
                             child: Text('반경 ${formatDistance(m.toDouble())}'),
@@ -893,6 +965,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                   goodPriceOnly: goodPriceOnly,
                   onSort: (value) => setState(() {
                     alphabetical = value;
+                    _rememberChange(Condition.alphabetical);
                     hits = orderedHits(hits, alphabetical: value);
                   }),
                   onFilter: _toggleGoodPrice,

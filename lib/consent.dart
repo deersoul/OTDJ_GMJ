@@ -279,7 +279,7 @@ class _ConsentFormState extends State<_ConsentForm> {
               ),
             if (editing)
               const Text(
-                '필수 동의를 철회하면 동의 기록을 지우고 지도를 닫습니다. 최근 검색어와 즐겨찾기는 기기에 남습니다.',
+                '필수 동의를 철회하면 동의 기록을 지우고 지도를 닫습니다. 최근 검색어, 즐겨찾기, 저장한 지역과 검색 조건은 기기에 남습니다.',
               ),
             if (_failed)
               const Text(
