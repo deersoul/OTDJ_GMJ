@@ -10,7 +10,9 @@
 
 ## Android 다운로드
 
-**[온통쓸지도 v0.1.18 통합 APK 다운로드 · 46.1 MB](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.18/ontong-map-v0.1.18-universal.apk)**
+**[온통쓸지도 최신 통합 APK 다운로드 · 46.1 MB](https://github.com/deersoul/OTDJ_GMJ/releases/latest/download/ontong-map-universal.apk)**
+
+현재 버전은 [v0.1.18](https://github.com/deersoul/OTDJ_GMJ/releases/download/v0.1.18/ontong-map-v0.1.18-universal.apk)입니다. 두 링크의 설치 파일은 동일합니다.
 
 Android 7.0 이상에서 사용할 수 있는 통합 APK입니다. ARM 32비트(`armeabi-v7a`), ARM 64비트(`arm64-v8a`), x86 64비트(`x86_64`)를 한 파일에 담았습니다. 기기별로 다른 파일을 고를 필요가 없습니다. 지도와 가맹점 검색에는 인터넷 연결이 필요합니다.
 
@@ -45,7 +47,8 @@ v0.1.16에서는 같은 매장의 주소 표기 차이로 생긴 중복을 줄�
 <details>
 <summary>설치 파일 확인</summary>
 
-- 파일명 `ontong-map-v0.1.18-universal.apk`
+- 최신 버전 파일명 `ontong-map-universal.apk`
+- 버전별 파일명 `ontong-map-v0.1.18-universal.apk`
 - 패키지 `kr.ontongmap.ontong_map`
 - SHA-256 `ea54369db36d23f976496b2a74518c9281eadb1c0e81bb341b31815d1430efb7`
 
