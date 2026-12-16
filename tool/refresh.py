@@ -31,7 +31,7 @@ def fetch(session, code, folder):
         headers={"Referer": page, "X-Requested-With": "XMLHttpRequest"}, timeout=45).json()
     title = info["dataSetFileDetailInfo"]["dataNm"]
     if not re.fullmatch(r"FILE_\d+", info["atchFileId"]) or {
-        "15083033": "상가", "15178402": "대전광역시", "3045247": "착한가격업소"
+        "3060079": "온누리상품권", "15083033": "상가", "15178402": "대전광역시", "3045247": "착한가격업소"
     }[code] not in title:
         raise ValueError(title)
     day = date.fromisoformat(title[-8:])
