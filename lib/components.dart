@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'brand.dart';
 import 'catalog.dart';
-import 'good_price_data.dart';
 
 const styles = <String, (IconData, Color)>{
   '음식점': (Icons.restaurant_rounded, Color(0xffad4d30)),
@@ -604,13 +603,13 @@ class SourcePage extends StatelessWidget {
           children: [
             const Text('가맹점과 위치', style: _sectionTitle),
             const Text(
-              '가맹점명·주소·업종으로 중복을 정리했습니다. 2025년 6월 대전 상가 자료의 구·도로명·건물번호로 위치를 대조했으며, 역 위치는 엘리베이터 출입구 기준입니다. 핀은 매장 입구와 다를 수 있습니다.',
+              '상호·업종과 건물 주소가 같고 상세 주소의 차이가 표기 방식으로 판단되면 한 곳으로 표시합니다. 대전 상가 자료의 건물 좌표를 사용하며 새 자료에 없는 건물은 기존 좌표를 유지합니다. 역 위치는 엘리베이터 출입구 기준입니다. 핀은 매장 입구와 다를 수 있습니다.',
             ),
             for (final source in primarySources) link(source),
             const Divider(height: 32),
             const Text('착한가격업소', style: _sectionTitle),
             const Text(
-              '행정안전부 $goodPriceDate 기준 자료와 상호·구·도로명·건물번호가 일치하는 가맹점에 표시합니다. 지정 자료는 앱 업데이트로 갱신하며, 표기가 다르거나 중복 후보가 있으면 빠질 수 있습니다. 현재 지정 여부와 실제 가격은 매장에 확인해 주세요.',
+              '행정안전부 자료와 상호·구·도로명·건물번호가 일치하는 가맹점에 표시합니다. 지정 자료는 매주 갱신을 확인하며, 표기가 다르거나 중복 후보가 있으면 빠질 수 있습니다. 현재 지정 여부와 실제 가격은 매장에 확인해 주세요.',
             ),
             link(const PublicSource('행정안전부 · 착한가격업소 현황', '3045247')),
             const Divider(height: 32),
@@ -782,12 +781,25 @@ class CatalogInfo extends StatelessWidget {
                 : '대전시 자료 기준일은 ${info!.date}입니다. 검색 가능한 가맹점 ${info!.total}건 중 건물 위치가 확인된 ${info!.mapped}건을 지도에 표시합니다.',
           ),
           const Text(
-            '대전시 가맹점 원본의 갱신 여부를 하루 두 번 확인합니다. 연락처는 별도 자료로 실제와 다를 수 있습니다.',
+            '대전시 가맹점 자료는 하루 두 번, 좌표·착한가격업소·전화번호 자료는 매주 새 자료가 있는지 확인합니다.',
+          ),
+          if (info != null) ...[
+            const SizedBox(height: 14),
+            const Text('자료별 기준일', style: _sectionTitle),
+            Text('지역화폐 가맹점 · ${info!.date}'),
+            Text("건물·동네 좌표 · ${info!.sourceDate('points')}"),
+            Text("착한가격업소 · ${info!.sourceDate('good')}"),
+            Text(
+              "전화번호 · ${info!.sourceDate('phoneMin')} ~ ${info!.sourceDate('phoneMax')}",
+            ),
+            Text('폐업 정보 대조 · ${info!.licenseCheck ?? "확인 전"}'),
+          ],
+          const SizedBox(height: 6),
+          const Text(
+            '좌표는 최신 상가 자료에 없는 건물의 이전 위치를 포함합니다. 역 출입구는 고정 자료입니다. 전화번호는 제공 기관마다 기준일이 다르며 매장 상세에서 확인할 수 있습니다.',
           ),
           const SizedBox(height: 14),
           const Text('폐업 가맹점 제외', style: _sectionTitle),
-          if (info?.licenseCheck != null)
-            Text('지원 업종 전체 대조일 · ${info!.licenseCheck}'),
           const Text(
             '매일 지원 업종의 인허가 자료를 대조해 폐업이 확인된 매장을 숨깁니다. 인허가 자료가 없는 업종이나 신고 반영이 늦은 곳은 폐업 후에도 표시될 수 있습니다.',
           ),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ontong_map/catalog.dart';
 import 'package:ontong_map/components.dart';
-import 'package:ontong_map/good_price_data.dart';
 
 void main() {
   test('주변 목록 정렬을 바꿔도 지도와 서버 페이지 순서는 유지된다', () {
@@ -21,9 +20,7 @@ void main() {
     expect(area.pins, [b]);
   });
 
-  final id = goodPriceCells.keys.firstWhere((k) => goodPriceCells[k] != null);
-  final cell = goodPriceCells[id]!;
-  final lat = (cell.$1 + .5) / 100, lon = (cell.$2 + .5) / 100;
+  const id = 'current', lat = 36.355, lon = 127.385;
   final row = {
     'id': id,
     'name': '가나',
@@ -44,10 +41,10 @@ void main() {
     int calls = 0;
     final catalog = Catalog((args) async {
       calls++;
-      expect(args['ids'], contains(id));
+      expect(args['mode'], 'good');
+      expect(args.containsKey('ids'), isFalse);
       return response([
-        row,
-        {...row, 'id': 'other'},
+        [id, '가나', '음식점', lat, lon, '서구'],
       ]);
     });
     final point = Entry.fromRow(row).point!;
@@ -64,7 +61,7 @@ void main() {
       )).count,
       0,
     );
-    expect(calls, 1);
+    expect(calls, 3);
     final closed = Catalog((_) async => response([]));
     expect((await closed.goodPriceArea(point, 500, {})).pins, isEmpty);
   });
@@ -73,7 +70,7 @@ void main() {
     final center = Entry.fromRow(row).point!;
     final catalog = Catalog(
       (_) async => response([
-        {...row, 'lat': lat + .0035},
+        [id, '가나', '음식점', lat + .0035, lon, '서구'],
       ]),
     );
     final small = await catalog.goodPriceArea(center, 300, {});
@@ -93,19 +90,43 @@ void main() {
     expect(cropped.count, 0);
   });
 
-  test('대전 전체 화면에서도 요청당 200개를 넘지 않는다', () async {
-    final requested = <String>[];
+  test('착한가격업소 자료는 범위당 한 번만 조회하고 같은 요청은 재사용한다', () async {
+    int requests = 0;
     final catalog = Catalog((args) async {
-      final ids = args['ids'] as List<String>;
-      expect(ids.length, lessThanOrEqualTo(200));
-      requested.addAll(ids);
+      expect(args.keys, unorderedEquals(['mode', 'box', 'groups']));
+      requests++;
       return response([]);
     });
-    await catalog.goodPriceArea(station, 500, {}, bounds: [36, 37, 127, 128]);
-    expect(
-      requested,
-      goodPriceCells.keys.where((k) => goodPriceCells[k] != null),
-    );
+    for (var i = 0; i < 2; i++) {
+      await catalog.goodPriceArea(station, 500, {}, bounds: [36, 37, 127, 128]);
+    }
+    expect(requests, 1);
+  });
+
+  test('전체 지도 및 기존 즐겨찾기 대표 매장, 전화번호와 기준일을 처리한다', () async {
+    final catalog = Catalog((args) async {
+      if (args.containsKey('mode')) {
+        return {
+          ...response([
+            [id, '가나', '음식점', lat, lon, '서구'],
+          ]),
+          'count': 1,
+          'goodIds': [id],
+        };
+      }
+      return {
+        ...response([
+          {...row, 'alias': 'old', 'good': true, 'phoneDate': '2026-11-01'},
+        ]),
+        'sources': {'points': '2026-09-30', 'good': '2026-09-30'},
+      };
+    });
+    final shop = (await catalog.saved(['old'])).single;
+    expect(shop.isSaved({'old'}), isTrue);
+    expect(shop.phoneDate, '2026.11.01');
+    final result = await catalog.viewport(station, [36, 37, 127, 128], {});
+    expect(result.items.single.entry.goodPrice, isTrue);
+    expect(catalog.info!.sourceDate('points'), '2026.09.30');
   });
 
   testWidgets('같은 상호 검색 시 일치한 가맹점에만 착한가격업소 배지가 표시된다', (t) async {
@@ -115,7 +136,7 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
     final catalog = Catalog(
       (_) async => response([
-        row,
+        {...row, 'good': true},
         {...row, 'id': 'other'},
         {...row, 'id': null},
       ]),

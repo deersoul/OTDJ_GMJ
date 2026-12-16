@@ -11,7 +11,6 @@ import 'brand.dart';
 import 'catalog.dart';
 import 'category_filter.dart';
 import 'components.dart';
-import 'good_price_data.dart';
 import 'consent.dart';
 import 'merchant_map.dart';
 import 'location_access.dart';
@@ -517,7 +516,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
               );
             }
             final store = snapshot.requireData;
-            final liked = saved.contains(store.id);
+            final liked = store.isSaved(saved);
             return SafeArea(
               top: false,
               child: SingleChildScrollView(
@@ -527,16 +526,19 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (store.goodPrice)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
                         child: Wrap(
                           spacing: 8,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            GoodPriceBadge(),
+                            const GoodPriceBadge(),
                             Text(
-                              '행정안전부 $goodPriceDate 기준',
-                              style: TextStyle(color: brandMuted, fontSize: 12),
+                              "행정안전부 ${catalog!.info!.sourceDate('good')} 기준",
+                              style: const TextStyle(
+                                color: brandMuted,
+                                fontSize: 12,
+                              ),
                             ),
                           ],
                         ),
@@ -574,6 +576,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                                   final next = {...saved};
                                   if (liked) {
                                     next.remove(store.id);
+                                    next.remove(store.alias);
                                   } else {
                                     next.add(store.id!);
                                   }
@@ -612,6 +615,11 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                       ),
                     ),
                     StoreContact(store),
+                    if (store.phone != null && store.phoneDate != null)
+                      Text(
+                        '전화번호 자료 · ${store.phoneDate} 기준',
+                        style: const TextStyle(color: brandMuted, fontSize: 12),
+                      ),
                     const Divider(),
                     const SizedBox(height: 8),
                     MerchantStatus(date: catalog!.info!.date),

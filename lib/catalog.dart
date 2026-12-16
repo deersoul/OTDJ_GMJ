@@ -5,14 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
-import 'good_price_data.dart';
 
 const station = LatLng(36.351256, 127.3862931);
 
 const distance = Distance(roundResult: false);
 
 class Entry {
-  bool get goodPrice => id != null && goodPriceCells.containsKey(id);
+  final bool goodPrice;
+  final String? phoneDate, alias;
+  bool isSaved(Set<String> favorites) =>
+      favorites.contains(id) || favorites.contains(alias);
   final String name, address, category, industry;
   final String? id;
   final String? phone;
@@ -22,6 +24,9 @@ class Entry {
     this.address,
     this.point, {
     this.id,
+    this.alias,
+    this.goodPrice = false,
+    this.phoneDate,
     this.phone,
     this.category = '',
     this.industry = '',
@@ -33,6 +38,9 @@ class Entry {
         ? null
         : LatLng((r['lat'] as num).toDouble(), (r['lon'] as num).toDouble()),
     id: r['id'] as String?,
+    alias: r['alias'] as String?,
+    goodPrice: r['id'] != null && r['good'] == true,
+    phoneDate: (r['phoneDate'] as String?)?.replaceAll('-', '.'),
     phone: r['phone'] as String?,
     category: r['category'] as String? ?? '',
     industry: r['industry'] as String? ?? '',
@@ -164,13 +172,23 @@ String formatDistance(double m) =>
 class CatalogInfoData {
   final String date, version;
   final String? licenseCheck;
+  final Map<String, dynamic> sources;
+  String sourceDate(String key) =>
+      (sources[key] as String?)?.replaceAll('-', '.') ?? '확인 전';
   final int total, mapped;
-  CatalogInfoData.fromJson(Map<String, dynamic> data)
-    : date = (data['date'] as String).replaceAll('-', '.'),
-      licenseCheck = (data['licenseCheck'] as String?)?.replaceAll('-', '.'),
-      version = data['version'] as String,
-      total = data['total'] as int,
-      mapped = data['mapped'] as int;
+  CatalogInfoData.fromJson(
+    Map<String, dynamic> data, [
+    CatalogInfoData? previous,
+  ]) : sources =
+           data['sources'] as Map<String, dynamic>? ??
+           (previous?.version == data['version']
+               ? previous!.sources
+               : const {}),
+       date = (data['date'] as String).replaceAll('-', '.'),
+       licenseCheck = (data['licenseCheck'] as String?)?.replaceAll('-', '.'),
+       version = data['version'] as String,
+       total = data['total'] as int,
+       mapped = data['mapped'] as int;
 }
 
 typedef CatalogRequest =
@@ -259,7 +277,7 @@ class Catalog {
     String? key,
   ) async {
     final data = await request(params);
-    final next = CatalogInfoData.fromJson(data);
+    final next = CatalogInfoData.fromJson(data, info);
     final current = info;
     if (current != null && next.version != current.version) {
       if (DateTime.parse(
@@ -296,7 +314,13 @@ class Catalog {
     return Hit(entry, distance(center, point), weight: weight);
   }
 
-  static List<Hit> _decode(LatLng center, List? rows) {
+  static List<Hit> _decode(
+    LatLng center,
+    List? rows,
+    List? marked, {
+    bool allGood = false,
+  }) {
+    final goodIds = marked?.toSet() ?? const <String>{};
     if (rows == null) return [];
     return rows.map((row) {
       if (row.length == 3) {
@@ -315,6 +339,7 @@ class Catalog {
         row.length > 5 ? row[5] : '',
         point,
         id: row[0],
+        goodPrice: allGood || goodIds.contains(row[0]),
         category: row[2],
       );
       return Hit(entry, distance(center, point));
@@ -336,8 +361,10 @@ class Catalog {
       'groups': groups.toList()..sort(),
       'skip_rows': offset,
     });
-    final items = _decode(center, data['items']);
-    final pins = data['pins'] == null ? items : _decode(center, data['pins']);
+    final items = _decode(center, data['items'], data['goodIds']);
+    final pins = data['pins'] == null
+        ? items
+        : _decode(center, data['pins'], data['goodIds']);
     return AreaResult(
       items,
       pins,
@@ -346,8 +373,7 @@ class Catalog {
     );
   }
 
-  /// Query only public merchant IDs in cells overlapping the requested area.
-  /// Use the same visible-merchant endpoint as bookmarks to exclude closures.
+  /// Only send an outward-rounded area. The exact radius stays on the device.
   Future<AreaResult> goodPriceArea(
     LatLng center,
     int radius,
@@ -364,43 +390,28 @@ class Catalog {
           center.longitude - dx,
           center.longitude + dx,
         ];
-    final ids = goodPriceCells.keys.where((id) {
-      final cell = goodPriceCells[id];
-      return cell != null &&
-          cell.$1 >= (box[0] * 100).floor() &&
-          cell.$1 <= (box[1] * 100).floor() &&
-          cell.$2 >= (box[2] * 100).floor() &&
-          cell.$2 <= (box[3] * 100).floor();
+    final data = await _read({
+      'mode': 'good',
+      'groups': groups.toList()..sort(),
+      'box': [
+        for (var i = 0; i < 4; i++)
+          (i.isEven ? (box[i] * 1000).floor() : (box[i] * 1000).ceil()) / 1000,
+      ],
+    });
+    final hits = _decode(center, data['items'], null, allGood: true).where((
+      hit,
+    ) {
+      if (groups.isNotEmpty && !groups.contains(hit.entry.category)) {
+        return false;
+      }
+      if (bounds == null) return hit.meters <= radius;
+      final point = hit.entry.point!;
+      return point.latitude >= box[0] &&
+          point.latitude <= box[1] &&
+          point.longitude >= box[2] &&
+          point.longitude <= box[3];
     }).toList();
-    if (ids.isEmpty && info == null) await checkVersion();
-    final hits = <Hit>[];
-    String? version;
-    for (var i = 0; i < ids.length; i += 200) {
-      final page = await _read({'ids': ids.skip(i).take(200).toList()});
-      version ??= page['version'] as String;
-      if (version != page['version']) {
-        throw const HttpException('Catalog changed during search');
-      }
-      for (final row in page['items'] as List) {
-        final entry = Entry.fromRow(row);
-        final point = entry.point;
-        if (point == null ||
-            !entry.goodPrice ||
-            groups.isNotEmpty && !groups.contains(entry.category)) {
-          continue;
-        }
-        final meters = distance(center, point);
-        if (bounds == null
-            ? meters <= radius
-            : point.latitude >= box[0] &&
-                  point.latitude <= box[1] &&
-                  point.longitude >= box[2] &&
-                  point.longitude <= box[3]) {
-          hits.add(Hit(entry, meters));
-        }
-      }
-    }
-    return AreaResult(hits, hits, hits.length, version ?? info!.version);
+    return AreaResult(hits, hits, hits.length, data['version'] as String);
   }
 
   Future<AreaResult> nearby(
@@ -493,9 +504,12 @@ class Catalog {
     if (version != page['version']) {
       throw const HttpException('Catalog changed during search');
     }
-    final items = _decode(center, page['items']);
+    final items = _decode(center, page['items'], page['goodIds']);
     final singles = {
-      for (final hit in [...items, ..._decode(center, page['pins'])])
+      for (final hit in [
+        ...items,
+        ..._decode(center, page['pins'], page['goodIds']),
+      ])
         hit.entry.point!: hit,
     };
     final pins = [
@@ -534,6 +548,7 @@ class Catalog {
     for (var i = 0; i < list.length; i += 200) {
       records.addAll(await _entries({'ids': list.skip(i).take(200).toList()}));
     }
-    return records..sort((a, b) => a.name.compareTo(b.name));
+    return {for (final e in records) e.id: e}.values.toList()
+      ..sort(compareMerchantNames);
   }
 }

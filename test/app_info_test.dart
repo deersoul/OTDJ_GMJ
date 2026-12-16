@@ -16,14 +16,20 @@ void main() {
     final info = CatalogInfoData.fromJson({
       ...data,
       'licenseCheck': '2026-12-14',
+      'sources': {
+        'good': '2026-09-30',
+        'points': '2026-06-30',
+        'phoneMin': '2025-01-03',
+        'phoneMax': '2026-11-12',
+      },
     });
     await tester.pumpWidget(MaterialApp(home: CatalogInfo(info: info)));
-    await tester.scrollUntilVisible(
-      find.text('지원 업종 전체 대조일 · 2026.12.14'),
-      180,
-    );
+    await tester.scrollUntilVisible(find.text('폐업 정보 대조 · 2026.12.14'), 180);
     expect(find.textContaining('대전시 자료 기준일은 2026.11.06'), findsOneWidget);
     expect(find.textContaining('검색 가능한 가맹점 100건'), findsOneWidget);
+    expect(find.text('건물·동네 좌표 · 2026.06.30'), findsOneWidget);
+    expect(find.text('착한가격업소 · 2026.09.30'), findsOneWidget);
+    expect(find.text('전화번호 · 2025.01.03 ~ 2026.11.12'), findsOneWidget);
   });
 
   testWidgets('사용 가능 안내에 가맹점 자료 기준일을 표시한다', (tester) async {

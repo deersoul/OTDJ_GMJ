@@ -46,7 +46,28 @@ void main() {
     }
 
     await catalog.checkVersion();
+    expect(
+      catalog.info!.sources.keys,
+      containsAll(['points', 'good', 'phoneMin', 'phoneMax']),
+    );
     report('version');
+    final good = await catalog.goodPriceArea(station, 1000, {});
+    expect(good.items, isNotEmpty);
+    expect(
+      good.items.every((h) => h.meters <= 1000 && h.entry.goodPrice),
+      isTrue,
+    );
+    expect(requests, 1);
+    report('착한가격업소 1km ${good.count}건');
+    await catalog.goodPriceArea(station, 1000, {});
+    expect(requests, 0);
+    report('착한가격업소 반복');
+    final firstGood = good.items.first.entry;
+    final details = await catalog.detail(firstGood);
+    expect(details.goodPrice, isTrue);
+    final results = await catalog.search(firstGood.name);
+    expect(results.any((e) => e.id == firstGood.id && e.goodPrice), isTrue);
+    report('착한가격업소 상세와 이름 검색');
     for (final radius in [500, 3000]) {
       final first = await catalog.nearby(station, radius, {});
       expect(first.items.length, 40);
