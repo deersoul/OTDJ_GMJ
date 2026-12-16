@@ -100,6 +100,8 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 
 지도 핀과 가게 차양을 조합한 자체 아이콘은 `tool/render_brand_test.dart`에서 그립니다. 가로 홍보 이미지의 글꼴은 [네이버 나눔스퀘어 ExtraBold](https://hangeul.naver.com/font)입니다. 재생성하려면 시스템에 설치한 해당 글꼴의 경로를 `ONTONG_FONT`로 지정하고 `flutter test tool/render_brand_test.dart`를 실행합니다. 글꼴 파일은 앱에 포함하지 않습니다.
 
+모바일·폴더블·7인치 태블릿용 홍보 이미지 생성 도구는 [`tool/render_play_gallery_test.dart`](tool/render_play_gallery_test.dart)입니다. 기존 v0.1.14 갤러리의 원본 화면과 `C:/Windows/Fonts/NanumSquareEB.ttf`가 있는 환경에서 `flutter test --no-pub tool/render_play_gallery_test.dart`를 실행합니다. 원본 캡처는 `build/play14` 또는 `dist/온통쓸지도_v0.1.14_마켓/화면원본`에서 읽습니다. 이 도구는 APK 빌드에 사용되지 않습니다.
+
 ## 검색과 저장
 
 필수 항목에 동의한 상태에서 앱 실행 및 포그라운드 복귀 시 `POST /rest/v1/rpc/ontong_catalog_v3`에 빈 객체를 보내 자료별 기준일·인허가 대조일·버전·건수만 확인합니다. 가맹점 전체 DB를 APK에 넣지 않습니다. 예전 테스트 앱이 복사한 읽기 전용 DB는 최초 실행 시 제거합니다. 위치 확인만으로는 가맹점 목록을 요청하지 않습니다. 최근 검색어 6개, 즐겨찾기 ID, 권한 요청 여부와 동의 항목·문안 버전·시각을 기기에 저장합니다. 현재 위치 좌표는 파일에 저장하지 않습니다.
