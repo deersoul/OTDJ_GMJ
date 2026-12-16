@@ -99,6 +99,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
   Set<String> saved = {};
   List<String> recent = [];
   List<Hit> hits = [];
+  Payment payment = Payment.local;
   bool alphabetical = false, goodPriceOnly = false;
   Set<String> groups = {};
   LatLng center = station;
@@ -199,13 +200,20 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     final box = bounds;
     final categories = Set.of(groups);
     if (goodPriceOnly) {
-      return catalog!.goodPriceArea(center, radius, categories, bounds: box);
+      return catalog!.goodPriceArea(
+        center,
+        radius,
+        categories,
+        payment: payment,
+        bounds: box,
+      );
     }
     return box == null
         ? catalog!.nearby(
             center,
             radius,
             categories,
+            payment: payment,
             offset: offset,
             cancelled: () => !mounted || token != revision,
           )
@@ -213,6 +221,7 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
             center,
             box,
             categories,
+            payment: payment,
             street: streetLevel,
             offset: offset,
           );
@@ -448,7 +457,9 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     if (catalog == null) return;
     final e = await Navigator.push<Entry>(
       context,
-      MaterialPageRoute(builder: (_) => Lookup(catalog!, recent, _remember)),
+      MaterialPageRoute(
+        builder: (_) => Lookup(catalog!, recent, _remember, payment: payment),
+      ),
     );
     if (!mounted || e == null) return;
     if (e.id == null) {
@@ -460,6 +471,9 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
 
   Future<void> _detail(Entry e, {bool external = false}) async {
     if (external && e.point != null) {
+      if (!payment.accepts(e.bits)) {
+        payment = e.local ? Payment.local : Payment.onnuri;
+      }
       if (!e.goodPrice) goodPriceOnly = false;
       if (layout == _Layout.list) layout = _Layout.split;
       _move(e.point!, e.name, store: e);
@@ -525,6 +539,18 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (store.onnuri) ...[
+                      OnnuriLabel(store),
+                      if (store.market.isNotEmpty)
+                        Text(
+                          store.market,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: brandMuted,
+                          ),
+                        ),
+                      const SizedBox(height: 4),
+                    ],
                     if (store.goodPrice)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
@@ -622,7 +648,25 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                       ),
                     const Divider(),
                     const SizedBox(height: 8),
-                    MerchantStatus(date: catalog!.info!.date),
+                    if (store.local) MerchantStatus(date: catalog!.info!.date),
+                    if (store.onnuri) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '소상공인시장진흥공단 · ${catalog!.info!.sourceDate("onnuri")} 기준',
+                        style: const TextStyle(fontSize: 13, color: brandMuted),
+                      ),
+                      Text(
+                        '온누리상품권 ${store.types} 등록 가맹점',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: brandPrimary,
+                        ),
+                      ),
+                      const Text(
+                        '등록 정보와 실제 결제 가능 여부는 다를 수 있습니다. 방문 전 매장에 확인해 주세요.',
+                        style: TextStyle(fontSize: 12, color: brandMuted),
+                      ),
+                    ],
                     if (store.point == null)
                       const Padding(
                         padding: EdgeInsets.only(top: 10),
@@ -715,6 +759,15 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
+              ),
+              PaymentBar(
+                payment,
+                catalog == null
+                    ? null
+                    : (next) {
+                        payment = next;
+                        _toggleGoodPrice(goodPriceOnly);
+                      },
               ),
               CategoryFilter(
                 selected: groups,
@@ -895,7 +948,9 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
                                 Padding(
                                   padding: const EdgeInsets.only(top: 12),
                                   child: Text(
-                                    '대전시 자료 · ${catalog!.info!.date} 기준',
+                                    payment == Payment.local
+                                        ? '대전시 자료 · ${catalog!.info!.date} 기준'
+                                        : '온누리상품권 · ${catalog!.info!.sourceDate("onnuri")} 기준',
                                     style: const TextStyle(
                                       color: brandMuted,
                                       fontSize: 12,

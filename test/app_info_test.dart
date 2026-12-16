@@ -18,6 +18,7 @@ void main() {
       'licenseCheck': '2026-12-14',
       'sources': {
         'good': '2026-09-30',
+        'onnuri': '2026-10-31',
         'points': '2026-06-30',
         'phoneMin': '2025-01-03',
         'phoneMax': '2026-11-12',
@@ -26,7 +27,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: CatalogInfo(info: info)));
     await tester.scrollUntilVisible(find.text('폐업 정보 대조 · 2026.12.14'), 180);
     expect(find.textContaining('대전시 자료 기준일은 2026.11.06'), findsOneWidget);
-    expect(find.textContaining('검색 가능한 가맹점 100건'), findsOneWidget);
+    expect(find.textContaining('검색 가능한 지역화폐 가맹점 100건'), findsOneWidget);
+    expect(find.text('온누리상품권 가맹점 · 2026.10.31'), findsOneWidget);
     expect(find.text('건물·동네 좌표 · 2026.06.30'), findsOneWidget);
     expect(find.text('착한가격업소 · 2026.09.30'), findsOneWidget);
     expect(find.text('전화번호 · 2025.01.03 ~ 2026.11.12'), findsOneWidget);
@@ -44,9 +46,9 @@ void main() {
       expect(find.textContaining('캐시백'), findsNothing);
     }
   });
-  test('가맹점·위치·연락처 원문 21개에 각각 연결한다', () {
+  test('가맹점·위치·연락처 원문 22개에 각각 연결한다', () {
     final all = [...primarySources, ...phoneSources];
-    expect(all.map((s) => s.id).toSet(), hasLength(21));
+    expect(all.map((s) => s.id).toSet(), hasLength(22));
     for (final s in all) {
       expect(s.link.host, 'www.data.go.kr');
       expect(s.link.scheme, 'https');

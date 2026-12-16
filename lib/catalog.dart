@@ -10,7 +10,47 @@ const station = LatLng(36.351256, 127.3862931);
 
 const distance = Distance(roundResult: false);
 
+enum Payment {
+  local(1),
+  onnuri(6),
+  both(7),
+  paper(2),
+  digital(4),
+  bothPaper(3),
+  bothDigital(5);
+
+  final int value;
+  const Payment(this.value);
+  bool get requireLocal => value.isOdd;
+  Payment get group => this == local
+      ? local
+      : requireLocal
+      ? both
+      : onnuri;
+  String get label => switch (group) {
+    local => '대전 지역화폐',
+    both => '둘 다 가능',
+    _ => '온누리상품권',
+  };
+  String get type => switch (value & 6) {
+    2 => '지류형',
+    4 => '디지털형',
+    _ => '전체',
+  };
+  Payment withType(int mask) =>
+      values.firstWhere((p) => p.value == ((value & 1) | mask));
+  bool accepts(int bits) =>
+      (!requireLocal || bits.isOdd) &&
+      (this == local || (value & bits & 6) != 0);
+}
+
 class Entry {
+  final int bits;
+  final String market;
+  bool get local => bits.isOdd;
+  bool get onnuri => bits & 6 != 0;
+  String get types =>
+      [if (bits & 2 != 0) '지류형', if (bits & 4 != 0) '디지털형'].join('·');
   final bool goodPrice;
   final String? phoneDate, alias;
   bool isSaved(Set<String> favorites) =>
@@ -24,6 +64,8 @@ class Entry {
     this.address,
     this.point, {
     this.id,
+    this.bits = 1,
+    this.market = '',
     this.alias,
     this.goodPrice = false,
     this.phoneDate,
@@ -38,6 +80,8 @@ class Entry {
         ? null
         : LatLng((r['lat'] as num).toDouble(), (r['lon'] as num).toDouble()),
     id: r['id'] as String?,
+    bits: r['bits'] as int? ?? 1,
+    market: r['market'] as String? ?? '',
     alias: r['alias'] as String?,
     goodPrice: r['id'] != null && r['good'] == true,
     phoneDate: (r['phoneDate'] as String?)?.replaceAll('-', '.'),
@@ -111,7 +155,8 @@ Map<SearchMatch, List<Entry>> groupSearchResults(
       prefix.add(e);
     } else if (name.contains(q)) {
       partial.add(e);
-    } else if (_compact(e.address).contains(q)) {
+    } else if (_compact(e.address).contains(q) ||
+        _compact(e.market).contains(q)) {
       addresses.add(e);
     }
   }
@@ -224,8 +269,8 @@ class Catalog {
       final req = await client.postUrl(
         endpoint.resolve(
           params.containsKey('mode')
-              ? '/rest/v1/rpc/ontong_map_v2'
-              : '/rest/v1/rpc/ontong_catalog',
+              ? '/rest/v1/rpc/ontong_map_v3'
+              : '/rest/v1/rpc/ontong_catalog_v3',
         ),
       );
       req.followRedirects = false;
@@ -339,7 +384,11 @@ class Catalog {
         row.length > 5 ? row[5] : '',
         point,
         id: row[0],
-        goodPrice: allGood || goodIds.contains(row[0]),
+        bits: row.length > 6 ? row[6] as int : 1,
+        goodPrice:
+            allGood ||
+            (row.length > 7 && row[7] == true) ||
+            goodIds.contains(row[0]),
         category: row[2],
       );
       return Hit(entry, distance(center, point));
@@ -350,12 +399,14 @@ class Catalog {
     LatLng center,
     List<double> box,
     Set<String> groups, {
+    Payment payment = Payment.local,
     int offset = 0,
     bool street = false,
   }) async {
     // Source building coordinates have six decimal places. Normalize floating
     // point noise from the native map without shifting the visible boundaries.
     final data = await _read({
+      if (payment != Payment.local) 'pay': payment.value,
       'mode': street ? 'street' : 'viewport',
       'box': [for (final bound in box) double.parse(bound.toStringAsFixed(6))],
       'groups': groups.toList()..sort(),
@@ -378,6 +429,7 @@ class Catalog {
     LatLng center,
     int radius,
     Set<String> groups, {
+    Payment payment = Payment.local,
     List<double>? bounds,
   }) async {
     final dy = radius / 110000;
@@ -391,6 +443,7 @@ class Catalog {
           center.longitude + dx,
         ];
     final data = await _read({
+      if (payment != Payment.local) 'pay': payment.value,
       'mode': 'good',
       'groups': groups.toList()..sort(),
       'box': [
@@ -418,6 +471,7 @@ class Catalog {
     LatLng center,
     int radius,
     Set<String> groups, {
+    Payment payment = Payment.local,
     int offset = 0,
     bool Function()? cancelled,
   }) async {
@@ -435,6 +489,7 @@ class Catalog {
     ];
     final categories = groups.toList()..sort();
     final index = await _read({
+      if (payment != Payment.local) 'pay': payment.value,
       'mode': 'buildings',
       'box': box,
       'groups': categories,
@@ -491,6 +546,7 @@ class Catalog {
     }
     List<double> pair(LatLng p) => [p.latitude, p.longitude];
     final page = await _read({
+      if (payment != Payment.local) 'pay': payment.value,
       'mode': 'locations',
       'groups': categories,
       'locations': locations.map(pair).toList(),
@@ -536,10 +592,16 @@ class Catalog {
     return [for (final row in data['items'] as List) Entry.fromRow(row)];
   }
 
-  Future<List<Entry>> search(String input) async {
+  Future<List<Entry>> search(
+    String input, {
+    Payment payment = Payment.local,
+  }) async {
     final q = input.trim();
     if (q.isEmpty) return [];
-    return _entries({'keyword': q});
+    return _entries({
+      'keyword': q,
+      if (payment != Payment.local) 'pay': payment.value,
+    });
   }
 
   Future<List<Entry>> saved(Iterable<String> ids) async {

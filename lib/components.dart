@@ -27,6 +27,148 @@ Future<void> openLink(BuildContext context, Uri uri) async {
   }
 }
 
+class PaymentBar extends StatelessWidget {
+  final Payment value;
+  final ValueChanged<Payment>? onChanged;
+  const PaymentBar(this.value, this.onChanged, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final current = value.group;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xffefeffa),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: Row(
+                  children: [
+                    for (final p in [
+                      Payment.local,
+                      Payment.onnuri,
+                      Payment.both,
+                    ])
+                      Expanded(
+                        flex: p == Payment.both ? 8 : 10,
+                        child: Semantics(
+                          selected: current == p,
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 3,
+                              ),
+                              backgroundColor: p == current
+                                  ? brandPrimary
+                                  : Colors.transparent,
+                              foregroundColor: p == current
+                                  ? Colors.white
+                                  : brandInk,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: onChanged == null
+                                ? null
+                                : () {
+                                    if (p == current) return;
+                                    onChanged!(
+                                      p == Payment.local ||
+                                              current == Payment.local
+                                          ? p
+                                          : p.withType(value.value & 6),
+                                    );
+                                  },
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                p.label,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (current != Payment.local)
+            PopupMenuButton<int>(
+              tooltip: '온누리상품권 종류',
+              enabled: onChanged != null,
+              initialValue: value.value & 6,
+              onSelected: (mask) {
+                final next = value.withType(mask);
+                if (next != value) onChanged?.call(next);
+              },
+              itemBuilder: (_) => [
+                for (final mask in [6, 2, 4])
+                  CheckedPopupMenuItem(
+                    value: mask,
+                    checked: value.value & 6 == mask,
+                    child: Text(value.withType(mask).type),
+                  ),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 12, 0, 12),
+                child: Row(
+                  children: [
+                    Text(
+                      value.type,
+                      style: const TextStyle(
+                        color: brandPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Icon(
+                      Icons.expand_more_rounded,
+                      color: brandPrimary,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class OnnuriLabel extends StatelessWidget {
+  final Entry entry;
+  const OnnuriLabel(this.entry, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.symmetric(vertical: 3),
+    decoration: BoxDecoration(
+      color: const Color(0xffe4f6ee),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    child: Text(
+      '${entry.local ? "지역화폐 + " : ""}온누리 ${entry.types}',
+      style: const TextStyle(
+        color: Color(0xff076148),
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
 class MerchantStatus extends StatelessWidget {
   final String date;
   const MerchantStatus({super.key, required this.date});
@@ -239,6 +381,7 @@ class StoreRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (entry.onnuri) OnnuriLabel(entry),
           if (entry.goodPrice)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 3),
@@ -355,7 +498,14 @@ class Lookup extends StatefulWidget {
   final Catalog catalog;
   final List<String> recent;
   final void Function(String) remember;
-  const Lookup(this.catalog, this.recent, this.remember, {super.key});
+  final Payment payment;
+  const Lookup(
+    this.catalog,
+    this.recent,
+    this.remember, {
+    super.key,
+    this.payment = Payment.local,
+  });
   @override
   State<Lookup> createState() => _LookupState();
 }
@@ -378,7 +528,10 @@ class _LookupState extends State<Lookup> {
     if (!busy) return;
     timer = Timer(const Duration(milliseconds: 350), () async {
       try {
-        final entries = await widget.catalog.search(value);
+        final entries = await widget.catalog.search(
+          value,
+          payment: widget.payment,
+        );
         if (mounted && token == revision) {
           setState(() {
             matches = groupSearchResults(value, entries);
@@ -409,7 +562,21 @@ class _LookupState extends State<Lookup> {
     final empty = field.text.trim().isEmpty;
     final results = matches[selected] ?? const <Entry>[];
     return Scaffold(
-      appBar: AppBar(title: const Text('장소·가맹점 검색')),
+      appBar: AppBar(
+        title: const Text('장소·가맹점 검색'),
+        bottom: widget.payment == Payment.local
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(30),
+                child: Text(
+                  '${widget.payment.label} · ${widget.payment.type}',
+                  style: const TextStyle(
+                    color: brandPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+      ),
       body: Column(
         children: [
           Padding(
@@ -558,6 +725,7 @@ class PublicSource {
 
 const primarySources = [
   PublicSource('$appCategory 가맹점 정보 · 대전광역시', '15178402'),
+  PublicSource('소상공인시장진흥공단 · 전국 온누리상품권 가맹점 현황', '3060079'),
   PublicSource('소상공인시장진흥공단 · 상가(상권)정보', '15083033'),
   PublicSource('대전교통공사 · 엘리베이터 위치정보', '15043922'),
 ];
@@ -604,6 +772,9 @@ class SourcePage extends StatelessWidget {
             const Text('가맹점과 위치', style: _sectionTitle),
             const Text(
               '상호·업종과 건물 주소가 같고 상세 주소의 차이가 표기 방식으로 판단되면 한 곳으로 표시합니다. 대전 상가 자료의 건물 좌표를 사용하며 새 자료에 없는 건물은 기존 좌표를 유지합니다. 역 위치는 엘리베이터 출입구 기준입니다. 핀은 매장 입구와 다를 수 있습니다.',
+            ),
+            const Text(
+              '공단의 전국 온누리상품권 가맹점 현황에서 대전의 지류형·디지털형 등록 정보를 추려 업종을 분류하고 건물 좌표를 연결합니다. 두 자료에서 상호와 도로명·건물번호가 일치하는 단일 후보만 연결합니다. 표기가 다르면 누락될 수 있으며 표시가 없어도 결제가 가능할 수 있습니다.',
             ),
             for (final source in primarySources) link(source),
             const Divider(height: 32),
@@ -726,7 +897,7 @@ class CatalogInfo extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  '대전시 공개자료의 기준일을 매장별로 표시합니다. 폐업이나 이전 정보는 늦게 반영될 수 있습니다.',
+                  '각 공개자료의 기준일을 매장별로 표시합니다. 폐업이나 이전 정보는 늦게 반영될 수 있습니다.',
                   style: TextStyle(height: 1.45, color: brandMuted),
                 ),
               ],
@@ -778,14 +949,15 @@ class CatalogInfo extends StatelessWidget {
           Text(
             info == null
                 ? '자료 기준일 확인 전'
-                : '대전시 자료 기준일은 ${info!.date}입니다. 검색 가능한 가맹점 ${info!.total}건 중 건물 위치가 확인된 ${info!.mapped}건을 지도에 표시합니다.',
+                : '대전시 자료 기준일은 ${info!.date}입니다. 검색 가능한 지역화폐 가맹점 ${info!.total}건 중 건물 위치가 확인된 ${info!.mapped}건을 지도에 표시합니다.',
           ),
           const Text(
-            '대전시 가맹점 자료는 하루 두 번, 좌표·착한가격업소·전화번호 자료는 매주 새 자료가 있는지 확인합니다.',
+            '대전시 가맹점 자료는 하루 두 번, 온누리상품권·좌표·착한가격업소·전화번호 자료는 매주 새 자료가 있는지 확인합니다.',
           ),
           if (info != null) ...[
             const SizedBox(height: 14),
             const Text('자료별 기준일', style: _sectionTitle),
+            Text('온누리상품권 가맹점 · ${info!.sourceDate("onnuri")}'),
             Text('지역화폐 가맹점 · ${info!.date}'),
             Text("건물·동네 좌표 · ${info!.sourceDate('points')}"),
             Text("착한가격업소 · ${info!.sourceDate('good')}"),
@@ -801,12 +973,12 @@ class CatalogInfo extends StatelessWidget {
           const SizedBox(height: 14),
           const Text('폐업 가맹점 제외', style: _sectionTitle),
           const Text(
-            '매일 지원 업종의 인허가 자료를 대조해 폐업이 확인된 매장을 숨깁니다. 인허가 자료가 없는 업종이나 신고 반영이 늦은 곳은 폐업 후에도 표시될 수 있습니다.',
+            '지역화폐 가맹점은 매일 지원 업종의 인허가 자료를 대조해 폐업이 확인된 매장을 숨깁니다. 지역화폐 자료와 연결되지 않은 온누리 매장, 인허가 자료가 없는 업종이나 신고 반영이 늦은 곳은 폐업 후에도 표시될 수 있습니다.',
           ),
           const SizedBox(height: 14),
           const Text('내 위치와 저장 정보', style: _sectionTitle),
           const Text(
-            '허용한 경우 앱을 열거나 내위치를 누르면 위치를 확인합니다. 권한 없이도 검색할 수 있습니다. 네이버지도는 표시할 지역을 요청하며, 검색 서버에는 검색어·지도 범위·업종 또는 매장 식별자가 전송됩니다. 매장 검색 결과는 최대 10분간 메모리에서 재사용합니다. 최근 검색어 6개와 즐겨찾기, 권한 요청 여부는 기기에 저장합니다.',
+            '허용한 경우 앱을 열거나 내위치를 누르면 위치를 확인합니다. 권한 없이도 검색할 수 있습니다. 네이버지도는 표시할 지역을 요청하며, 검색 서버에는 검색어·지도 범위·업종·결제수단 필터 또는 매장 식별자가 전송됩니다. 매장 검색 결과는 최대 10분간 메모리에서 재사용합니다. 최근 검색어 6개와 즐겨찾기, 권한 요청 여부는 기기에 저장합니다.',
           ),
           const Divider(height: 32),
           const Text('운영 및 문의', style: _sectionTitle),

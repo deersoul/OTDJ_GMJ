@@ -20,8 +20,8 @@ void main() {
     var bytes = 0, requests = 0;
     final catalog = Catalog((params) async {
       final api = params.containsKey('mode')
-          ? 'ontong_map_v2'
-          : 'ontong_catalog';
+          ? 'ontong_map_v3'
+          : 'ontong_catalog_v3';
       final req = await client.postUrl(base.resolve('/rest/v1/rpc/$api'));
       req.followRedirects = false;
       req.headers.contentType = ContentType.json;
