@@ -1,0 +1,48 @@
+name: Refresh Daejeon public data
+on:
+  schedule:
+    - cron: '42 17 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: ontong-catalog
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'deersoul/OTDJ_GMJ'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install requests
+      - run: python -m unittest discover -s tool -p 'test_*.py'
+      - run: python -u tool/refresh.py build/input build/feed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-feed
+          path: build/feed/
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/catalog-data
+      - uses: actions/download-artifact@v4
+        with:
+          name: public-feed
+      - run: |
+          git add -- data.json digest.txt
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Refresh public Daejeon data"
+            git push origin HEAD:refs/heads/codex/catalog-data
+          fi
