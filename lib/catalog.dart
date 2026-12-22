@@ -200,14 +200,28 @@ class AreaResult {
   final int count;
   final String version;
 
-  const AreaResult(this.items, this.pins, this.count, this.version);
+  // Rows consumed in the grid, including entries outside the actual viewport.
+  final int? nextGridRow;
+  const AreaResult(
+    this.items,
+    this.pins,
+    this.count,
+    this.version, {
+    this.nextGridRow,
+  });
   bool get hasMore => items.length < count;
 
   AreaResult append(AreaResult page) {
     if (version != page.version || count != page.count || page.items.isEmpty) {
       throw const HttpException('Catalog changed while loading list');
     }
-    return AreaResult([...items, ...page.items], pins, count, version);
+    return AreaResult(
+      [...items, ...page.items],
+      pins,
+      count,
+      version,
+      nextGridRow: page.nextGridRow,
+    );
   }
 }
 
@@ -267,11 +281,11 @@ class Catalog {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     Future<Map<String, dynamic>> send(Map<String, dynamic> params) async {
       final req = await client.postUrl(
-        endpoint.resolve(
-          params.containsKey('mode')
-              ? '/rest/v1/rpc/ontong_map_v3'
-              : '/rest/v1/rpc/ontong_catalog_v3',
-        ),
+        endpoint.resolve(switch (params['mode']) {
+          null => '/rest/v1/rpc/ontong_catalog_v3',
+          'viewport' || 'street' => '/rest/v1/rpc/ontong_view_v4',
+          _ => '/rest/v1/rpc/ontong_map_v3',
+        }),
       );
       req.followRedirects = false;
       req.headers.contentType = ContentType.json;
@@ -302,7 +316,6 @@ class Catalog {
   }
 
   Future<Map<String, dynamic>> _read(Map<String, dynamic> params) {
-    if (params.isEmpty) return _fetch(params, null);
     final key = jsonEncode(params);
     final cached = _cache.remove(key);
     if (cached != null && cached.expires.isAfter(DateTime.now())) {
@@ -311,7 +324,7 @@ class Catalog {
     }
     return _inFlight.putIfAbsent(
       key,
-      () => _fetch(params, key).whenComplete(() {
+      () => _fetch(params, params.isEmpty ? null : key).whenComplete(() {
         _inFlight.remove(key);
       }),
     );
@@ -395,6 +408,18 @@ class Catalog {
     }).toList();
   }
 
+  // Match the one-cell edge strip in ontong_view_v4. Never round inward.
+  static List<double> _grid(List<double> box) => [
+    for (var i = 0; i < 4; i++)
+      (i.isEven ? (box[i] * 1000).floor() : (box[i] * 1000).ceil()) / 1000,
+  ];
+
+  static bool _inside(LatLng p, List<double> box) =>
+      p.latitude >= box[0] &&
+      p.latitude <= box[1] &&
+      p.longitude >= box[2] &&
+      p.longitude <= box[3];
+
   Future<AreaResult> viewport(
     LatLng center,
     List<double> box,
@@ -402,26 +427,60 @@ class Catalog {
     Payment payment = Payment.local,
     int offset = 0,
     bool street = false,
+    AreaResult? previous,
+    bool Function()? cancelled,
   }) async {
-    // Source building coordinates have six decimal places. Normalize floating
-    // point noise from the native map without shifting the visible boundaries.
-    final data = await _read({
-      if (payment != Payment.local) 'pay': payment.value,
-      'mode': street ? 'street' : 'viewport',
-      'box': [for (final bound in box) double.parse(bound.toStringAsFixed(6))],
-      'groups': groups.toList()..sort(),
-      'skip_rows': offset,
-    });
-    final items = _decode(center, data['items'], data['goodIds']);
-    final pins = data['pins'] == null
-        ? items
-        : _decode(center, data['pins'], data['goodIds']);
-    return AreaResult(
-      items,
-      pins,
-      data['count'] as int,
-      data['version'] as String,
-    );
+    final grid = _grid(box);
+    final categories = groups.toList()..sort();
+    bool visible(Hit hit) => _inside(hit.entry.point!, box);
+    var cursor = previous?.nextGridRow ?? offset;
+    var count = previous?.count;
+    String? version = previous?.version;
+    var pins = <Hit>[];
+    while (true) {
+      final data = await _read({
+        if (payment != Payment.local) 'pay': payment.value,
+        'mode': street ? 'street' : 'viewport',
+        'box': grid,
+        'groups': categories,
+        'skip_rows': cursor,
+      });
+      final current = data['version'] as String;
+      if (version != null && version != current) {
+        if (previous != null) return AreaResult([], [], 0, current);
+        throw const HttpException('Catalog changed during search');
+      }
+      version = current;
+      final rows = _decode(center, data['items'], data['goodIds']);
+      final total = data['count'] as int;
+      if (cursor == 0) {
+        final allPins = data['pins'] == null
+            ? rows
+            : _decode(center, data['pins'], data['goodIds']);
+        pins = allPins.where(visible).toList();
+        final excluded = allPins
+            .where((h) => !visible(h))
+            .fold<int>(0, (n, h) => n + h.weight);
+        count = total - excluded;
+      }
+      cursor += rows.length;
+      final items = rows.where(visible).toList();
+      // Skip a page entirely in the padding, never fetch extra pages just
+      // to fill a partial page. Cancel as soon as a new query supersedes it.
+      if (items.isNotEmpty ||
+          rows.isEmpty ||
+          cursor >= total ||
+          count == offset ||
+          (cancelled?.call() ?? false)) {
+        return AreaResult(
+          items,
+          pins,
+          count ?? total,
+          current,
+          nextGridRow: cursor,
+        );
+      }
+    }
   }
 
   /// Only send an outward-rounded area. The exact radius stays on the device.
@@ -446,10 +505,7 @@ class Catalog {
       if (payment != Payment.local) 'pay': payment.value,
       'mode': 'good',
       'groups': groups.toList()..sort(),
-      'box': [
-        for (var i = 0; i < 4; i++)
-          (i.isEven ? (box[i] * 1000).floor() : (box[i] * 1000).ceil()) / 1000,
-      ],
+      'box': _grid(box),
     });
     final hits = _decode(center, data['items'], null, allGood: true).where((
       hit,
@@ -458,11 +514,7 @@ class Catalog {
         return false;
       }
       if (bounds == null) return hit.meters <= radius;
-      final point = hit.entry.point!;
-      return point.latitude >= box[0] &&
-          point.latitude <= box[1] &&
-          point.longitude >= box[2] &&
-          point.longitude <= box[3];
+      return _inside(hit.entry.point!, box);
     }).toList();
     return AreaResult(hits, hits, hits.length, data['version'] as String);
   }
@@ -483,10 +535,7 @@ class Catalog {
       center.longitude - dx,
       center.longitude + dx,
     ];
-    final box = [
-      for (var i = 0; i < 4; i++)
-        (i.isEven ? (area[i] * 1000).floor() : (area[i] * 1000).ceil()) / 1000,
-    ];
+    final box = _grid(area);
     final categories = groups.toList()..sort();
     final index = await _read({
       if (payment != Payment.local) 'pay': payment.value,

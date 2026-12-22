@@ -183,16 +183,23 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused) _backgrounded = true;
     if (state == AppLifecycleState.resumed && _backgrounded) {
       _backgrounded = false;
-      if (catalog != null) _checkVersion();
+      if (catalog != null &&
+          (_checkedAt == null ||
+              DateTime.now().difference(_checkedAt!) >=
+                  const Duration(minutes: 5))) {
+        _checkVersion();
+      }
     }
   }
 
+  DateTime? _checkedAt;
   Future<void> _checkVersion() async {
     final db = catalog!;
     final previous = db.info?.version;
     try {
       await db.checkVersion();
       if (!mounted || db != catalog) return;
+      _checkedAt = DateTime.now();
       if (searched && (areaResult?.version ?? previous) != db.info?.version) {
         await _refresh();
       } else {
@@ -277,6 +284,8 @@ class _ExplorerState extends State<Explorer> with WidgetsBindingObserver {
             payment: payment,
             street: streetLevel,
             offset: offset,
+            previous: offset == 0 ? null : areaResult,
+            cancelled: () => !mounted || revision != token,
           );
   }
 

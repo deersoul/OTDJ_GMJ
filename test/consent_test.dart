@@ -64,6 +64,7 @@ void main() {
       '{}',
       '{',
       raw.replaceAll(ConsentRecord.version, 'old'),
+      raw.replaceAll(ConsentRecord.version, '2026-12-14.1'),
       raw.replaceFirst('"maps":true', '"maps":false'),
       raw.replaceFirst('"overseas":true', '"overseas":false'),
       raw.replaceFirst('2026-12-14T', 'oops'),
@@ -76,6 +77,8 @@ void main() {
     final store = _Store();
     await t.pumpWidget(_app(store));
     await t.pumpAndSettle();
+    expect(find.textContaining('IP로 지역을 추정'), findsOneWidget);
+    expect(find.textContaining('필수 동의를 거부하면'), findsOneWidget);
     await _tap(t, '검색 서비스 국외');
     const details = ['네이버클라우드㈜', 'privacy@supabase.io', '이동 경로를 기록하지'];
     expect(find.text('자세히 보기'), findsNWidgets(3));
@@ -91,8 +94,11 @@ void main() {
         );
       }
       if (i == 1) {
+        expect(find.textContaining('1일간 보관'), findsOneWidget);
+        expect(find.textContaining('원격 조회'), findsOneWidget);
         await t.binding.handlePopRoute();
       } else {
+        if (i == 0) expect(find.textContaining('14일'), findsOneWidget);
         await t.tap(find.text('닫기'));
       }
       await t.pumpAndSettle();

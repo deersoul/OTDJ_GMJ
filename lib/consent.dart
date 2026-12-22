@@ -10,7 +10,7 @@ import 'components.dart';
 /// Change this identifier when the purposes, recipients or terms change.
 /// Only a complete, current decision can start either network service.
 class ConsentRecord {
-  static const version = '2026-12-14.1';
+  static const version = '2026-12-22.1';
   final DateTime accepted;
   final bool location;
   const ConsentRecord(this.accepted, this.location);
@@ -245,35 +245,45 @@ class _ConsentFormState extends State<_ConsentForm> {
             ],
             const SizedBox(height: 8),
             const Text(
-              '필수 두 항목에 동의해 주세요.',
+              '지도와 검색에 필요한 동의를 확인해 주세요.',
               style: TextStyle(height: 1.5, color: brandMuted),
             ),
             const SizedBox(height: 14),
             _Choice(
               '네이버 지도 이용정보',
-              '필수 · 네이버와 공유',
-              '네이버클라우드㈜와 네이버㈜에 앱 식별번호, 지도 사용량과 지도 요청 정보 등이 전달됩니다. 두 회사와 지정 업체는 지도 운영과 품질 향상을 위해 이를 저장·활용할 수 있습니다. 운영자의 Maps 계약이 끝나면 복구용 고객 이용정보는 7일 보관 후 삭제합니다.',
+              '필수 · 지도 요청과 IP 기록',
+              '네이버클라우드㈜와 네이버㈜가 지도 제공과 품질 개선을 위해 지도 요청·이용 정보를 제공받아 국내에서 보관·활용합니다.\n\n'
+                  '지도 생성 시 앱 인증과 SDK 사용 기록이 전송됩니다. 표시할 지도 조각 번호를 요청하며, 내 위치 표시에 쓰는 GPS 좌표 자체는 Android 지도 SDK가 전송하거나 기록하지 않습니다.\n\n'
+                  'IP와 요청 헤더(앱·기기 모델·운영체제 등)가 포함된 서버 로그와 SDK 사용 현황은 14일, 개발자 계정의 요청·이용 기록은 최대 1개월, 과금 기록은 5년간 보관합니다. 과금 기록에 이용자의 IP·위치·기기 식별자는 포함되지 않습니다.',
               _maps,
               _saving ? null : (v) => setState(() => _maps = v),
             ),
             _Choice(
               '검색 서비스 국외 처리',
-              '필수 · EU에 IP 등 저장',
-              'Supabase Pte. Ltd.(싱가포르, privacy@supabase.io)는 서버 접속 시 IP 주소, 요청 시각·경로, 응답 상태 등 로그를 암호화해 EU 데이터센터로 전송·저장합니다. 검색 운영과 보안용 API·DB 로그는 1일 보관합니다. 장애·보안 대응 시 Supabase, Inc.(미국) 등 해외 지원 인력이 관련 기록을 조회할 수 있습니다.',
+              '필수 · EU에 IP·지역 저장',
+              'Supabase Pte. Ltd.가 서울 서버에서 검색어·조회 영역·업종·결제수단·매장 정보를 처리합니다.\n'
+                  '싱가포르 · privacy@supabase.io\n\n'
+                  '자료 확인·검색 시 IP, 접속 지역 추정치, 요청 시각·경로·접속 환경과 응답 상태 등이 암호화된 통신으로 유럽연합(EU) 데이터센터에 전송·저장됩니다. 위치 권한 없이도 접속 지역을 추정할 수 있습니다.\n\n'
+                  '서비스 운영과 오류 진단용 API·DB 로그는 1일간 보관합니다. 장애·보안 대응 때 Supabase, Inc.(미국) 등 해외 담당자가 필요한 기록을 원격 조회할 수 있습니다. 별도 보안·지원 기록에는 다른 보관 기간이 적용될 수 있습니다.',
               _overseas,
               _saving ? null : (v) => setState(() => _overseas = v),
             ),
             _Choice(
               '내 위치 사용',
               '선택 · 내 위치에서 시작',
-              '앱을 열거나 내위치를 누를 때 기기 위치를 확인해 네이버 지도에 표시합니다. 주변 검색 시 검색 서버에 보낸 지도 범위에서 위치를 추정할 수 있습니다. 이동 경로를 기록하지 않습니다.',
+              '앱을 열거나 내위치를 누르면 기기 위치를 확인해 지도에 표시하고 거리를 계산합니다. 주변을 조회할 때 Supabase에 보낸 격자 범위·건물 좌표와 순서로 위치를 추정할 수 있습니다. 이동 경로를 기록하지 않습니다.\n\n'
+                  '선택하지 않아도 시청역에서 시작해 지도를 옮기거나 검색할 수 있습니다. 백그라운드에서 위치를 추적하지 않습니다.',
               _location,
               _saving ? null : (v) => setState(() => _location = v),
+            ),
+            const Text(
+              '위치를 꺼도 IP로 지역을 추정할 수 있어요. 검색어와 조회 범위를 Supabase에 보내요. 내 주변을 찾을 때는 현재 위치도 추정할 수 있어요.',
+              style: TextStyle(height: 1.45, color: brandMuted, fontSize: 13),
             ),
             const _Links(),
             if (!editing)
               const Text(
-                '‘앱과 데이터’에서 동의를 변경할 수 있어요.',
+                '필수 동의를 거부하면 지도와 검색이 꺼져요.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: brandMuted, height: 1.5, fontSize: 13),
               ),
@@ -346,6 +356,10 @@ class _Choice extends StatelessWidget {
                   color: brandInk,
                 ),
               ),
+              if (title != '내 위치 사용') ...[
+                const SizedBox(height: 12),
+                const Text('동의하지 않기를 선택하거나 필수 동의를 철회하면 지도와 검색을 사용할 수 없습니다.'),
+              ],
               const SizedBox(height: 16),
               const Text(
                 '동의 항목과 문안 버전, 시각은 이 기기에만 저장해요. 앱과 데이터 → 이용 동의 관리에서 변경하거나 철회할 수 있어요.',
